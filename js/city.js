@@ -37,6 +37,7 @@ const CB = {
   tky:      { name: 'Trại thiết kỵ',  img: 'horse-racing',       cost: 150000, on: 'land', cat: 'qs',  hp: 2400, trains: ['tky'], req: 150 },
   tuong:    { name: 'Phủ tướng quân', img: 'crown',              cost: 80000,  on: 'land', cat: 'qs',  hp: 2600, trains: ['tuong'], req: 100 },
   thap:     { name: 'Tháp canh',      img: 'shield',             cost: 2500,  on: 'land', cat: 'qs',  hp: 2000, tower: [30, 55, 90], req: 4 },
+  nhathu:   { name: 'Nhà thủ',        img: 'military-helmet',    cost: 8000,  on: 'land', cat: 'qs',  hp: 2200, req: 10 },
   ren:      { name: 'Lò rèn',         img: 'hammer',             cost: 6000,  on: 'land', cat: 'qs',  hp: 1200, req: 30 },
 };
 const CCAT = [['qs', 'Quân sự'], ['ha', 'Hạ tầng'], ['o', 'Nhà ở'], ['tm', 'Dịch vụ'], ['vc', 'Vui chơi'], ['bien', 'Trên biển']];
@@ -207,6 +208,7 @@ function autoRecruit() {
 }
 // ---- combat
 function hitUnit(u, tgt, dmg) {
+  if (tgt.arm && tgt.team > 0) dmg *= 1 - DEF_ARMOR;
   tgt.hp -= dmg; tgt.hurt = 0.18;
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: tgt.x, ty: tgt.y - 20, life: 0.3, dur: 0.3 });
   else if (Math.random() < 0.5) CFX.push({ t: 'img', img: 'collision', x: (u.x + tgt.x) / 2, y: tgt.y - 22, life: 0.2, s: 26 });
@@ -392,7 +394,7 @@ function enemyTowers(dt) {
     let best = null, bd = TOWER_RNG;
     for (const u of UN) { if (u.team < 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
     if (!best) continue;
-    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m; best.hurt = 0.18;
+    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m * (best.arm ? 1 - DEF_ARMOR : 1); best.hurt = 0.18;
     CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
   }
 }
@@ -504,6 +506,36 @@ function truClick(e, ci) {
   else return;
   cSideKey = ''; openTru(ci);
 }
+// ---- "nhà thủ": when enemies come within 15 tiles it calls the troops in that area to fight,
+// (only enemies that stepped onto your land, so it never pulls troops into enemy garrisons),
+// and your soldiers standing inside take 10% less damage
+const DEF_R = 15, DEF_ARMOR = 0.1;
+const tileF = (x, y) => { const a = (x - COX) / (TW / 2), b = (y - COY) / (TH / 2); return [(a + b) / 2, (b - a) / 2]; };
+const inDef = (b, x, y) => { const [i, j] = tileF(x, y); return Math.hypot(i - b.i, j - b.j) <= DEF_R; };
+function defUpdate(dt) {
+  CT.defT = (CT.defT || 0) - dt; if (CT.defT > 0) return;
+  CT.defT = 0.5;
+  const defs = CT.b.filter(b => b.k === 'nhathu' && !b.ruin);
+  for (const u of UN) if (u.team > 0) u.arm = defs.some(b => inDef(b, u.x, u.y));
+  for (const b of defs) {
+    b.alarm = false;
+    if (peace()) continue;
+    const foes = UN.filter(o => o.team < 0 && o.hp > 0 && inDef(b, o.x, o.y) && owned(...tileOf(o.x, o.y)));
+    if (!foes.length) continue;
+    b.alarm = true;
+    // idle soldiers inside the area (not guarding a fort, not with a general) go for the nearest enemy
+    for (const u of UN) {
+      if (u.team < 0 || u.ord || u.lead || u.guard != null || u.k === 'tuong' || !inDef(b, u.x, u.y)) continue;
+      let best = null, bd = 1e9; for (const o of foes) { const d = Math.hypot(o.x - u.x, o.y - u.y); if (d < bd) { bd = d; best = o; } }
+      if (best) u.ord = { unit: best };
+    }
+  }
+}
+function defRing(c, b, col) {
+  c.beginPath();
+  for (let n = 0; n <= 48; n++) { const t = n / 48 * Math.PI * 2, [x, y] = isoXY(b.i + Math.cos(t) * DEF_R, b.j + Math.sin(t) * DEF_R); n ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([12, 8]); c.stroke(); c.setLineDash([]);
+}
 function rebelCapture(dt) {
   CAMPS.forEach((C, ci) => {
     const st = CT.camps[ci];
@@ -590,7 +622,7 @@ function warUpdate(dt) {
     if (CT.rebT <= 0) { CT.rebT = rnd(150, 260); launchRebels(); }
   }
   if (!peace()) { rebelCapture(dt); homeSiege(dt); }
-  truUpdate(dt); repairTick(dt);
+  truUpdate(dt); repairTick(dt); defUpdate(dt);
   const before = CT.raidT;
   if (!peace()) CT.raidT -= dt;
   if (before > 30 && CT.raidT <= 30 && CT.camps.some(c => !c.dead)) toast('⚠️ Giặc sắp kéo quân đến đánh trong 30 giây!');
@@ -745,7 +777,9 @@ function drawUnitC(c, u) {
     c.strokeStyle = '#ffd54a99'; c.lineWidth = 1.5; c.setLineDash([5, 5]); c.beginPath(); c.ellipse(u.x, u.y, LEAD_R * 0.55, LEAD_R * 0.55 / 1.4, 0, 0, 7); c.stroke(); c.setLineDash([]);
     spr('crown', u.x, u.y - s * 1.12 - bob, 24, false, c);
     cText(c, `Tướng · ${followersOf(u).length}/${LEAD}`, u.x, u.y + 16, 12, '#ffd54a');
-  } else if (u.lead && u.team > 0) { c.fillStyle = '#ffd54a'; c.beginPath(); c.arc(u.x + s * 0.3, u.y - 4, 3, 0, 7); c.fill(); }
+  }
+  if (u.arm && u.team > 0) spr('shield', u.x - s * 0.32, u.y - 6, 12, false, c);
+  if (u.k !== 'tuong' && u.lead && u.team > 0) { c.fillStyle = '#ffd54a'; c.beginPath(); c.arc(u.x + s * 0.3, u.y - 4, 3, 0, 7); c.fill(); }
 }
 function drawEB(c, o) {
   const d = CB[o.k], [x, y] = isoXY(o.i, o.j), s = d.cat === 'qs' ? 104 : 90, sh = o.hurt > 0 ? (Math.random() - 0.5) * 4 : 0;
@@ -770,6 +804,8 @@ function cDraw(dt) {
   drawGround(c, ccx, ccy, vw, vh);
   for (const b of CT.b) if (b.k === 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) drawRoad(c, b); }
   if (CT.rally) spr('triangular-flag', CT.rally[0], CT.rally[1] - 20, 34, false, c);
+  for (const b of CT.b) if (b.k === 'nhathu' && !b.ruin && (b.alarm || (cHover && cHover[0] === b.i && cHover[1] === b.j))) defRing(c, b, b.alarm ? '#ff5b4fbb' : '#5fe36aaa');
+  if (cHover && cMode === 'build' && cSel === 'nhathu' && !UN.some(u => u.sel)) defRing(c, { i: cHover[0], j: cHover[1] }, '#5fe36aaa');
   if (cHover && cMode === 'build' && cSel && !UN.some(u => u.sel)) {
     const [i, j] = cHover, [x, y] = isoXY(i, j), ok = fits(cSel, i, j);
     diamond(c, x, y); c.fillStyle = ok ? '#5fe36a66' : '#ff5b4f55'; c.fill(); c.strokeStyle = ok ? '#2f9e3a' : '#c8372d'; c.lineWidth = 2; c.stroke();
@@ -996,7 +1032,7 @@ function openCB(b) {
     const rc = Math.round(d.cost * 0.3 + (b.k === 'toathi' ? 20000 : 0));
     html += `<div class="row"><img class="ic" src="img/fire.png" alt=""><span class="nm">Đã bị giặc phá, không hoạt động<br><small>Sửa mất ${repairSec(b)} giây</small></span><button class="btn g" id="cbFix" ${gold() < rc ? 'disabled' : ''}>Sửa · ${nf(rc)}</button></div>`;
   } else {
-    const info = [d.inc ? `Thu ${nf(bInc(b) * 60)} xu/phút` : '', d.pop ? `${d.pop * b.lv} dân` : '', d.joy ? `+${d.joy * b.lv} hạnh phúc` : '', hpm ? `Máu ${nf(b.hp ?? hpm)}/${nf(hpm)}` : '', d.tower ? `Bắn ${d.tower[b.lv - 1]} sát thương` : '', b.k === 'ren' ? `Quân ta +${b.lv * 20}% sức đánh` : '', d.trains ? `Lính trâu hơn ${(b.lv - 1) * 20}%, luyện nhanh hơn ${(b.lv - 1) * 15}%` : ''].filter(Boolean).join(' · ');
+    const info = [d.inc ? `Thu ${nf(bInc(b) * 60)} xu/phút` : '', d.pop ? `${d.pop * b.lv} dân` : '', d.joy ? `+${d.joy * b.lv} hạnh phúc` : '', hpm ? `Máu ${nf(b.hp ?? hpm)}/${nf(hpm)}` : '', d.tower ? `Bắn ${d.tower[b.lv - 1]} sát thương` : '', b.k === 'ren' ? `Quân ta +${b.lv * 20}% sức đánh` : '', b.k === 'nhathu' ? `Giặc vào đất ta trong ${DEF_R} ô thì gọi quân trong vùng ra đánh · quân đứng trong vùng giảm ${DEF_ARMOR * 100}% sát thương nhận vào` : '', d.trains ? `Lính trâu hơn ${(b.lv - 1) * 20}%, luyện nhanh hơn ${(b.lv - 1) * 15}%` : ''].filter(Boolean).join(' · ');
     html += `<div class="row"><img class="ic" src="img/${d.img}.png" alt=""><span class="nm">${info}<br><small>${d.on === 'land' && d.inc && b.k !== 'toathi' && !nearRoad(b) ? '🚧 Chưa sát đường nên chỉ thu 50%. ' : ''}${uc != null ? `Lên cấp ${b.lv + 1}` : 'Đã cấp tối đa'}</small></span>`
       + (uc != null ? `<button class="btn g" id="cbUp" ${gold() < uc ? 'disabled' : ''}>Nâng cấp · ${nf(uc)}</button>` : '') + '</div>';
     if (d.trains) {

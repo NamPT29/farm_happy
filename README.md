@@ -38,6 +38,7 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Trại thiết kỵ (150.000 xu, cần 150 dân): luyện Thiết kỵ 4.000 xu/con, rất trâu, đánh mạnh, chạy nhanh.
 - Phủ tướng quân (80.000 xu, cần 100 dân): mỗi cấp nuôi 1 tướng (20.000 xu). Tướng mới tự nhận tối đa 20 quân rảnh; chọn quân rồi bấm vào tướng để nhập đội. Quân theo tướng đánh mạnh hơn 20%, đánh mọi giặc trong vòng tròn vàng quanh tướng, cùng tướng đánh thành hoặc nhà giặc. Nút "Chọn tướng" ở bảng bên phải.
 - Nhà bị phá: trả tiền sửa rồi chờ 20–75 giây (Tòa thị chính 60 giây) mới hoạt động lại.
+- Nhà thủ (8.000 xu, cần 10 dân): khi giặc bước vào đất ta trong bán kính 15 ô, gọi quân rảnh trong vùng ra đánh; quân ta đứng trong vùng giảm 10% sát thương nhận vào (có khiên nhỏ dưới chân). Rê chuột vào nhà thủ để xem vòng 15 ô (đỏ khi có giặc).
 - Trụ giữ thành: bấm lá cờ thành đã chiếm để xây trụ (5.000 xu, nâng cấp 15.000 / 40.000). Đặt số quân cần giữ (tối đa 10/20/30), trụ tự tuyển lính tại chỗ khi thiếu, chữa 1–3% máu/giây cho quân giữ, bắn giặc như tháp canh. Có nút điều quân rảnh tới giữ, hoặc chọn quân rồi bấm lá cờ. Thành bị phiến quân chiếm lại thì mất trụ.
 - Phiến quân định kỳ kéo đến các thành đã chiếm; thành không có quân ta đứng trong vòng tròn 25 giây sẽ bị chiếm lại.
 - Xu dùng chung với nông trại; khi ở Map 4 nông trại vẫn tự sản xuất.
