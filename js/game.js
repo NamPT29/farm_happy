@@ -147,6 +147,7 @@ function updateFree(dt) {
 }
 function update(dt) {
   S.t += dt;
+  autoPlay(dt);
   S.fullT = Math.max(0, S.fullT - dt);
   if (isFree()) updateFree(dt);
   for (const row of S.grass) for (let c = 0; c < row.length; c++) if (row[c] > 0 && row[c] < 1) row[c] = Math.min(1, row[c] + dt * 3);

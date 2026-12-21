@@ -60,7 +60,9 @@ $('zOut').onclick = () => zoomBy(0.8);
 $('zFit').onclick = () => zoomBy(0);
 
 let toastT = 0;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+let MUTE = false;
+function toast(msg) {
+  if (MUTE) return; const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
 function openM(id) { $(id).classList.add('on'); }
 function closeM(id) { $(id).classList.remove('on'); }
 document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) closeM(c.dataset.close); });

@@ -5,7 +5,8 @@ const IMGS = ['chicken', 'duck', 'ewe', 'honeybee', 'cow', 'pig', 'bear', 'dog',
   'locked', 'coin', 'construction', 'thought-balloon', 'herb', 'seedling', 'sparkles', 'blossom', 'hibiscus', 'mushroom', 'rock', 'shamrock',
   'red-exclamation-mark', 'droplet', 'package', 'cloud', 'bouquet', 'money-bag',
   'birthday-cake', 'pizza', 'chocolate-bar', 'dress', 'wrapped-gift', 'hamburger', 'glowing-star', 'police-officer',
-  'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz', 'worker', 'farmer2'];
+  'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz', 'worker', 'farmer2',
+  'bow-and-arrow', 'horse', 'elephant', 'person-fencing', 'shield', 'pick', 'gem-stone', 'crown', 'triangular-flag', 'fire', 'hammer', 'ninja', 'trophy', 'skull', 'world-map', 'robot', 'classical-building', 'dagger', 'military-helmet', 'guard'];
 const IM = {};
 let imgsLeft = IMGS.length;
 for (const n of IMGS) { const i = new Image(); i.onload = i.onerror = () => { imgsLeft--; }; i.src = 'img/' + n + '.png'; IM[n] = i; }

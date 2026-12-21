@@ -1,20 +1,41 @@
 // ================= loop =================
-let last = performance.now();
+let last = performance.now(), lastSim = performance.now();
+// one simulation step; bg = the tab is hidden (only runs while auto play is on)
+function simulate(dt, bg) {
+  const modal = !bg && document.querySelector('.modal.on');
+  if (S && !$('game').hidden) { if (!S.paused && !S.done && !modal) update(dt); }
+  else if (E && !$('empire').hidden) {
+    if (!E.paused && !E.done && !modal) eUpdate(dt);
+    // the farm keeps earning in the background while auto play is on
+    if (AUTO.on && farmLive() && !S.done) { MUTE = true; try { update(dt); } finally { MUTE = false; } }
+  }
+}
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; lastSim = now;
   if (S && !$('game').hidden) {
-    // the farm waits while any menu (truck, warehouse, upgrades, shop...) is open
-    if (!S.paused && !S.done && !document.querySelector('.modal.on')) update(dt);
+    simulate(dt);
     draw();
     hudT -= dt; if (hudT <= 0) { hudT = 0.15; updateHud(); }
+  } else if (E && !$('empire').hidden) {
+    simulate(dt);
+    eFrame(dt);
   }
   requestAnimationFrame(loop);
 }
+// browsers stop animation frames in background tabs; with auto play on, catch the game up from a timer
+setInterval(() => {
+  const now = performance.now();
+  if (!document.hidden || !AUTO.on) { lastSim = now; return; }
+  let el = Math.min(900, (now - lastSim) / 1000); lastSim = now;
+  while (el > 0) { const s = Math.min(0.1, el); simulate(s, true); if (E && !$('empire').hidden && E.done && E.endT > 0) eFrame(s); el -= s; }
+}, 1000);
 
 // ================= screens =================
 function showMenu() {
   if (S) { saveFree(); S.paused = true; }
-  $('game').hidden = true; $('menu').hidden = false; document.body.classList.remove('playing');
+  if (E && !E.done) { E.paused = true; saveGold(); }
+  $('game').hidden = true; $('empire').hidden = true; $('menu').hidden = false; document.body.classList.remove('playing');
+  empMenuSub();
   if (AU.ctx && AU.music) { AU.music.gain.cancelScheduledValues(AU.ctx.currentTime); AU.music.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.4); }
   const h = HOUSES[(freeData && freeData.house) || 0];
   $('freeSub').textContent = freeData ? `Chơi tiếp · ${nf(freeData.coins)} xu · đang ở ${h.name}` : 'Chăn nuôi, làm giàu, mua nhà, mua xe, mở rộng trang trại. Không có màn, không giới hạn thời gian.';
@@ -24,7 +45,7 @@ function showMenu() {
   }).join('');
 }
 function enterGame() {
-  $('menu').hidden = true; $('game').hidden = false; document.body.classList.add('playing');
+  $('menu').hidden = true; $('empire').hidden = true; $('game').hidden = false; document.body.classList.add('playing');
   $('pauseBtn').textContent = 'Tạm dừng'; ZOOM = 1; camX = 0; camY = 0; hudKey = '';
   if (AU.musicOn) setMusic(true); else if (AU.sfxOn && audioInit() && AU.ctx.state === 'suspended') AU.ctx.resume();
   requestAnimationFrame(() => { fit(); setCam(0); });
@@ -54,9 +75,15 @@ $('menuBtn').onclick = showMenu;
 $('winMenu').onclick = () => { closeM('mWin'); showMenu(); };
 $('winRetry').onclick = () => { closeM('mWin'); startLevel(S.lv); };
 $('winNext').onclick = () => { closeM('mWin'); startLevel(S.lv + 1); };
-document.addEventListener('visibilitychange', () => { if (AU.ctx) { if (document.hidden) AU.ctx.suspend(); else if (!$('game').hidden) AU.ctx.resume(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.done && !$('game').hidden) { saveFree(); S.paused = true; $('pauseBtn').textContent = 'Tiếp tục'; } });
-addEventListener('pagehide', () => saveFree());
+document.addEventListener('visibilitychange', () => { if (AU.ctx) { if (document.hidden) AU.ctx.suspend(); else if (!$('game').hidden || !$('empire').hidden) AU.ctx.resume(); } });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  saveFree();
+  if (AUTO.on) return; // auto play keeps going in the background
+  if (S && !S.done && !$('game').hidden) { S.paused = true; $('pauseBtn').textContent = 'Tiếp tục'; }
+  if (E && !E.done && !$('empire').hidden) { E.paused = true; $('ePause').textContent = 'Tiếp tục'; }
+});
+addEventListener('pagehide', () => { saveFree(); if (E) saveGold(); });
 
-function start() { loadSave(); loadFree(); showMenu(); requestAnimationFrame(loop); }
+function start() { loadSave(); loadFree(); paintAuto(); showMenu(); requestAnimationFrame(loop); }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();

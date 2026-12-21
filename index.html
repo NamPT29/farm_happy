@@ -17,6 +17,7 @@
   <div class="strip" aria-hidden="true"><img src="img/chicken.png" alt=""><img src="img/duck.png" alt=""><img src="img/ewe.png" alt=""><img src="img/cow.png" alt=""><img src="img/pig.png" alt=""><img src="img/honeybee.png" alt=""></div>
   <p class="hero">Trồng cỏ, chăn nuôi, chế biến hàng và chở ra chợ bán. Làm giàu để mua nhà, mua xe và mở rộng trang trại.</p>
   <button class="free" id="freeBtn"><img src="img/house-with-garden.png" alt=""><span><b>Nông trại của tôi</b><small id="freeSub"></small></span></button>
+  <button class="free emp" id="empBtn"><img src="img/castle.png" alt=""><span><b>Map 2: Đế chế</b><small id="empSub"></small></span></button>
   <h2 class="sub">Chơi theo màn</h2>
   <div id="levels"></div>
   <div class="acts"><button class="btn s" id="dataBtn">Xuất / Nhập dữ liệu</button><button class="btn s" id="howBtn">Cách chơi</button></div>
@@ -43,6 +44,7 @@
     <aside class="side" id="shop">
       <div class="grp" id="buy"></div>
       <div class="grp">
+        <button class="btn s autoBtn" aria-pressed="false">🤖 Tự động: tắt</button>
         <button class="btn s" id="musicBtn" aria-pressed="true">🎵 Nhạc: bật</button>
         <button class="btn s" id="sfxBtn" aria-pressed="true">🔔 Tiếng: bật</button>
         <button class="btn s" id="pauseBtn">Tạm dừng</button>
@@ -52,9 +54,55 @@
     </aside>
   </div>
 </section>
+
+<section id="empire" class="frame" hidden>
+  <div class="bar hud">
+    <span class="pill" id="eMoney"></span>
+    <span class="pill" id="eStageP"></span>
+    <span class="pill" id="eTime"></span>
+    <span class="pill" id="eArmy"></span>
+    <span class="pill" id="eInc"></span>
+  </div>
+  <div class="main">
+    <div class="stage" id="eStage">
+      <canvas id="ecv" aria-label="Chiến trường đế chế"></canvas>
+      <div class="zoom">
+        <button id="eHome" aria-label="Về thành ta" title="Về thành ta">⌂</button>
+        <button id="eFront" aria-label="Theo dõi mặt trận" title="Theo dõi mặt trận" aria-pressed="false">⚔</button>
+        <button id="eFoe" aria-label="Xem thành giặc" title="Xem thành giặc">🏯</button>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="grp" id="eSide"></div>
+      <div class="grp">
+        <button class="btn s autoBtn" aria-pressed="false">🤖 Tự động: tắt</button>
+        <button class="btn s" id="ePause">Tạm dừng</button>
+        <button class="btn s" id="eMenuBtn">Về menu</button>
+      </div>
+    </aside>
+  </div>
+</section>
 </div>
 
 <div id="toast"></div>
+
+<div class="modal" id="mEBld"><div class="card">
+  <h2>Xây dựng đế chế</h2>
+  <div id="eBldRows"></div>
+  <div class="acts"><button class="btn g" data-close="mEBld">Xong</button></div>
+</div></div>
+
+<div class="modal" id="mEStage"><div class="card">
+  <h2>Chọn trận</h2>
+  <div id="eStageRows"></div>
+  <div class="acts"><button class="btn g" data-close="mEStage">Đóng</button></div>
+</div></div>
+
+<div class="modal" id="mEMsg"><div class="card">
+  <h2 id="emTitle"></h2>
+  <p id="emText"></p>
+  <div class="acts" id="emActs"></div>
+</div></div>
 
 <div class="modal" id="mHow"><div class="card">
   <h2>Cách chơi</h2>
@@ -184,6 +232,8 @@
 <script src="js/game.js"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/auto.js"></script>
+<script src="js/empire.js"></script>
 <script src="js/screens.js"></script>
 </body>
 </html>

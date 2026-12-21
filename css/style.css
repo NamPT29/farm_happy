@@ -73,3 +73,7 @@ canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-acti
   .side{width:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px}
   .side .grp{flex-direction:row;flex:none}.side .btn{width:auto}.side h3{display:none}
 }
+.free.emp{background:#2f5fa8;box-shadow:0 4px 0 #1b3a6b}
+.free.emp.locked{background:#6d6252;box-shadow:0 4px 0 #3e372d}
+#empire{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;padding:8px}
+#empire .stage{background:#4f8f2c}
