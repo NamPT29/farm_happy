@@ -140,10 +140,10 @@ function collectAll(quiet) { let s = 0; for (const b of CT.b) s += collectB(b, t
 // ---- armies (live; only your own troops are saved)
 let UN = [], warReady = false; // every unit on the map: { k, team, camp, x, y, hp, max, atk, cdT, ord, post, sel }
 const trainYard = k => ({ linh: 'linh', cung: 'ban', ngua: 'ngua', voi: 'voi', tky: 'tky', tuong: 'tuong' })[EU[k].b];
-// your own troops in Map 4 can be stronger than the shared base stats (kỵ binh as tough as a war elephant)
+// Map 4 troops can be stronger than the shared base stats (kỵ binh as tough as a war elephant, on both sides)
 const MY_BOOST = { ky: { hp: 650, atk: 20, vsB: 1.5 } };
 function mkUnit(k, team, x, y, m = 1, extra = {}) {
-  const d = team > 0 && MY_BOOST[k] ? { ...EU[k], ...MY_BOOST[k] } : EU[k];
+  const d = MY_BOOST[k] ? { ...EU[k], ...MY_BOOST[k] } : EU[k];
   const hpM = team > 0 ? 1 + 0.2 * Math.max(0, bLv(trainYard(k)) - 1) : m * 1.1;
   const atkM = team > 0 ? 1 + 0.2 * bLv('ren') : m;
   const hp = Math.round(d.hp * hpM);
