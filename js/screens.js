@@ -3,7 +3,6 @@ let last = performance.now(), lastSim = performance.now();
 // one simulation step; bg = the tab is hidden (only runs while auto play is on)
 function simulate(dt, bg) {
   const modal = !bg && document.querySelector('.modal.on');
-  tickWorld(dt);
   if (S && !$('game').hidden) { if (!S.paused && !S.done && !modal) update(dt); return; }
   if (E && !$('empire').hidden) { if (!E.paused && !E.done && !modal) eUpdate(dt); }
   else if (!$('city').hidden) cityUpdate(dt);
@@ -40,7 +39,7 @@ function showMenu() {
   if (E && !E.done) { E.paused = true; saveGold(); }
   if (!$('city').hidden) { saveCity(); saveGold(); }
   $('game').hidden = true; $('empire').hidden = true; $('city').hidden = true; $('menu').hidden = false; document.body.classList.remove('playing');
-  empMenuSub(); worldMenu();
+  cityMenuSub();
   if (AU.ctx && AU.music) { AU.music.gain.cancelScheduledValues(AU.ctx.currentTime); AU.music.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.4); }
   const m1 = map1Data(), h = HOUSES[(m1 && m1.house) || 0];
   $('freeSub').textContent = m1 ? `Chơi tiếp · ${nf(purse)} xu · đang ở ${h.name}` : 'Chăn nuôi, làm giàu, mua nhà, mua xe, mở rộng trang trại. Không có màn, không giới hạn thời gian.';

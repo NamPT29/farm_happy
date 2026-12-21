@@ -213,8 +213,8 @@ function endBattle(won) {
     rw = Math.round(st.reward * (first ? 1 : 0.35)); addGold(rw);
     const before = EP.stage;
     if (!E.retake) EP.stage = Math.max(EP.stage, Math.min(ESTAGE.length, E.cur + 1));
-    for (const m in MAPS) if (before < MAPS[m].need && EP.stage >= MAPS[m].need) { thrOf(m).t = MAPS[m].every; extra += ` 🎉 Đã mở Map ${m}: ${MAPS[m].name}! Về menu để vào, và nhớ gửi quân đồn trú.`; }
-    if (E.retake) { EP.lost[E.retake] = false; EP.gar[E.retake] = {}; thrOf(E.retake).t = MAPS[E.retake].every; extra += ' Hãy gửi quân đồn trú ngay, giặc sẽ quay lại sau 5 phút.'; }
+    if (typeof MAPS !== 'undefined') for (const m in MAPS) if (before < MAPS[m].need && EP.stage >= MAPS[m].need) { thrOf(m).t = MAPS[m].every; extra += ` 🎉 Đã mở Map ${m}: ${MAPS[m].name}! Về menu để vào, và nhớ gửi quân đồn trú.`; }
+    if (E.retake && typeof MAPS !== 'undefined') { EP.lost[E.retake] = false; EP.gar[E.retake] = {}; thrOf(E.retake).t = MAPS[E.retake].every; extra += ' Hãy gửi quân đồn trú ngay, giặc sẽ quay lại sau 5 phút.'; }
     saveEP(); sfx('up');
   }
   saveGold();

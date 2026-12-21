@@ -1,59 +1,110 @@
-// ================= Map 4: Thành phố Biển (city builder) =================
-// An isometric seaside town: lay roads, build homes, shops, parks, hotels on the beach and ports
-// on the sea. Buildings fill up with coins (shown as a bubble); tap to collect. Coins are shared.
-const CITY_KEY = 'nongtrai_city', CN = 16, TW = 96, TH = 48;
-// on: where it may stand; req: population needed; inc: coins/second; pop: residents; joy: happiness
+// ================= Map 4: Thành phố Biển — city builder + war map =================
+// A big isometric land by the sea. You start with a small town in one corner; the rest of the
+// land is held by six enemy armies, each guarding a fortress. Build homes and shops for coins,
+// build barracks and buy (expensive) troops, select them and order them to march and fight.
+// Every region you take becomes buildable. The enemy rebuilds its garrisons and keeps sending
+// raids to burn your town, so keep an army and some watchtowers at home.
+const CITY_KEY = 'nongtrai_city2', CN = 36, TW = 96, TH = 48;
+const CITY_OPEN_COST = 20000;
+// on: where it may stand; req: population needed; inc: coins/second; pop: residents; joy: happiness; hp: building health
 const CB = {
-  duong:    { name: 'Đường',        img: null,                 cost: 100,    on: 'land', cat: 'ha',  desc: 'Nhà cửa sát đường mới thu đủ tiền' },
-  cay:      { name: 'Cây dừa',      img: 'palm-tree',          cost: 500,    on: 'any',  cat: 'ha',  joy: 1 },
-  nha:      { name: 'Nhà dân',      img: 'house',              cost: 2000,   on: 'land', cat: 'o',   inc: 2,   pop: 4 },
-  daynha:   { name: 'Dãy nhà',      img: 'houses',             cost: 6000,   on: 'land', cat: 'o',   inc: 6,   pop: 10, req: 8 },
-  bietthu:  { name: 'Biệt thự',     img: 'house-with-garden',  cost: 12000,  on: 'land', cat: 'o',   inc: 10,  pop: 8,  joy: 2, req: 20 },
-  chungcu:  { name: 'Chung cư',     img: 'office-building',    cost: 35000,  on: 'land', cat: 'o',   inc: 28,  pop: 40, req: 50 },
-  cho:      { name: 'Siêu thị',     img: 'convenience-store',  cost: 15000,  on: 'land', cat: 'tm',  inc: 12,  joy: 3,  req: 10 },
-  truong:   { name: 'Trường học',   img: 'school',             cost: 20000,  on: 'land', cat: 'tm',  joy: 8,  req: 30 },
-  nganhang: { name: 'Ngân hàng',    img: 'bank',               cost: 60000,  on: 'land', cat: 'tm',  inc: 55,  req: 120 },
-  tttm:     { name: 'Trung tâm thương mại', img: 'department-store', cost: 80000, on: 'land', cat: 'tm', inc: 70, joy: 4, req: 160 },
-  congvien: { name: 'Đài phun nước', img: 'fountain',          cost: 5000,   on: 'land', cat: 'vc',  joy: 5,  req: 4 },
-  baibien:  { name: 'Bãi tắm',      img: 'beach-with-umbrella', cost: 8000,  on: 'sand', cat: 'vc',  inc: 6,   joy: 6 },
-  khachsan: { name: 'Khách sạn',    img: 'hotel',              cost: 50000,  on: 'sand', cat: 'vc',  inc: 45,  joy: 2,  req: 60 },
-  vongquay: { name: 'Vòng quay',    img: 'ferris-wheel',       cost: 90000,  on: 'land', cat: 'vc',  inc: 60,  joy: 12, req: 100 },
-  tauluon:  { name: 'Tàu lượn',     img: 'roller-coaster',     cost: 150000, on: 'land', cat: 'vc',  inc: 110, joy: 15, req: 200 },
-  sanvd:    { name: 'Sân vận động', img: 'stadium',            cost: 200000, on: 'land', cat: 'vc',  inc: 150, joy: 15, req: 300 },
-  thuyen:   { name: 'Thuyền buồm',  img: 'sailboat',           cost: 15000,  on: 'sea',  cat: 'bien', inc: 10, joy: 3 },
-  cang:     { name: 'Bến cảng cá',  img: 'ship',               cost: 40000,  on: 'sea',  cat: 'bien', inc: 35, req: 40 },
-  cano:     { name: 'Ca nô du lịch', img: 'speedboat',         cost: 60000,  on: 'sea',  cat: 'bien', inc: 45, joy: 5, req: 80 },
-  dulich:   { name: 'Tàu du lịch',  img: 'passenger-ship',     cost: 120000, on: 'sea',  cat: 'bien', inc: 100, joy: 6, req: 200 },
+  duong:    { name: 'Đường',          img: null,                 cost: 100,    on: 'land', cat: 'ha',  hp: 0 },
+  cay:      { name: 'Cây dừa',        img: 'palm-tree',          cost: 500,    on: 'any',  cat: 'ha',  joy: 1, hp: 0 },
+  nha:      { name: 'Nhà dân',        img: 'house',              cost: 2000,   on: 'land', cat: 'o',   inc: 2,   pop: 4 },
+  daynha:   { name: 'Dãy nhà',        img: 'houses',             cost: 6000,   on: 'land', cat: 'o',   inc: 6,   pop: 10, req: 8 },
+  bietthu:  { name: 'Biệt thự',       img: 'house-with-garden',  cost: 12000,  on: 'land', cat: 'o',   inc: 10,  pop: 8,  joy: 2, req: 20 },
+  chungcu:  { name: 'Chung cư',       img: 'office-building',    cost: 35000,  on: 'land', cat: 'o',   inc: 28,  pop: 40, req: 50, hp: 800 },
+  cho:      { name: 'Siêu thị',       img: 'convenience-store',  cost: 15000,  on: 'land', cat: 'tm',  inc: 12,  joy: 3,  req: 10 },
+  truong:   { name: 'Trường học',     img: 'school',             cost: 20000,  on: 'land', cat: 'tm',  joy: 8,  req: 30 },
+  nganhang: { name: 'Ngân hàng',      img: 'bank',               cost: 60000,  on: 'land', cat: 'tm',  inc: 55,  req: 120, hp: 900 },
+  tttm:     { name: 'Trung tâm thương mại', img: 'department-store', cost: 80000, on: 'land', cat: 'tm', inc: 70, joy: 4, req: 160, hp: 900 },
+  congvien: { name: 'Đài phun nước',  img: 'fountain',           cost: 5000,   on: 'land', cat: 'vc',  joy: 5,  req: 4 },
+  baibien:  { name: 'Bãi tắm',        img: 'beach-with-umbrella', cost: 8000,  on: 'sand', cat: 'vc',  inc: 6,   joy: 6 },
+  khachsan: { name: 'Khách sạn',      img: 'hotel',              cost: 50000,  on: 'sand', cat: 'vc',  inc: 45,  joy: 2,  req: 60, hp: 800 },
+  vongquay: { name: 'Vòng quay',      img: 'ferris-wheel',       cost: 90000,  on: 'land', cat: 'vc',  inc: 60,  joy: 12, req: 100 },
+  tauluon:  { name: 'Tàu lượn',       img: 'roller-coaster',     cost: 150000, on: 'land', cat: 'vc',  inc: 110, joy: 15, req: 200 },
+  sanvd:    { name: 'Sân vận động',   img: 'stadium',            cost: 200000, on: 'land', cat: 'vc',  inc: 150, joy: 15, req: 300, hp: 1500 },
+  thuyen:   { name: 'Thuyền buồm',    img: 'sailboat',           cost: 15000,  on: 'sea',  cat: 'bien', inc: 10, joy: 3 },
+  cang:     { name: 'Bến cảng cá',    img: 'ship',               cost: 40000,  on: 'sea',  cat: 'bien', inc: 35, req: 40 },
+  cano:     { name: 'Ca nô du lịch',  img: 'speedboat',          cost: 60000,  on: 'sea',  cat: 'bien', inc: 45, joy: 5, req: 80 },
+  dulich:   { name: 'Tàu du lịch',    img: 'passenger-ship',     cost: 120000, on: 'sea',  cat: 'bien', inc: 100, joy: 6, req: 200 },
+  // military
+  toathi:   { name: 'Tòa thị chính',  img: 'classical-building', cost: 0,      on: 'land', cat: 'none', hp: 4000, inc: 5, pop: 10, size: 120 },
+  linh:     { name: 'Doanh trại',     img: 'crossed-swords',     cost: 30000,  on: 'land', cat: 'qs',  hp: 1500, trains: ['kiem', 'giao'], req: 10 },
+  ban:      { name: 'Trường bắn',     img: 'bow-and-arrow',      cost: 45000,  on: 'land', cat: 'qs',  hp: 1300, trains: ['cung'], req: 20 },
+  ngua:     { name: 'Chuồng ngựa',    img: 'horse',              cost: 90000,  on: 'land', cat: 'qs',  hp: 1500, trains: ['ky'], req: 50 },
+  voi:      { name: 'Trại voi',       img: 'elephant',           cost: 180000, on: 'land', cat: 'qs',  hp: 1800, trains: ['voi'], req: 120 },
+  thap:     { name: 'Tháp canh',      img: 'shield',             cost: 25000,  on: 'land', cat: 'qs',  hp: 2000, tower: [30, 55, 90], req: 4 },
+  ren:      { name: 'Lò rèn',         img: 'hammer',             cost: 60000,  on: 'land', cat: 'qs',  hp: 1200, req: 30 },
 };
-const CCAT = [['ha', 'Hạ tầng'], ['o', 'Nhà ở'], ['tm', 'Dịch vụ'], ['vc', 'Vui chơi'], ['bien', 'Trên biển']];
+const CCAT = [['qs', 'Quân sự'], ['ha', 'Hạ tầng'], ['o', 'Nhà ở'], ['tm', 'Dịch vụ'], ['vc', 'Vui chơi'], ['bien', 'Trên biển']];
 const CLV = { mul: [1, 1.8, 3], cost: [1.5, 3] }; // level income multiplier, upgrade cost x base price
 const CAP_SEC = 120; // a building holds at most this many seconds of income
-// ---- terrain (fixed, seeded)
-const TER = [];
+const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * (1 + 0.5 * (b.lv - 1)));
+// troops are expensive here; upkeep is charged every minute
+const CU = {
+  kiem: { cost: 3000,  train: 6 },  giao: { cost: 3500, train: 7 }, cung: { cost: 4000, train: 8 },
+  ky:   { cost: 9000,  train: 12 }, voi:  { cost: 25000, train: 20 },
+};
+const UPKEEP = 0.01, TOWER_RNG = 270, SIGHT = 230;
+// enemy armies (weakest first); c = fortress tile, m = troop strength multiplier, g = garrison
+const CAMPS = [
+  { name: 'Trại Cỏ Lau',        c: [12, 15], hp: 6000,  m: 1.0, g: { kiem: 6, cung: 3 },                    reward: 40000 },
+  { name: 'Đồn Đá Đỏ',          c: [21, 26], hp: 9000,  m: 1.3, g: { kiem: 8, giao: 3, cung: 5 },           reward: 70000 },
+  { name: 'Thành Gió Bấc',      c: [22, 14], hp: 13000, m: 1.6, g: { kiem: 9, giao: 4, cung: 6, ky: 3 },    reward: 110000 },
+  { name: 'Pháo đài Núi Tuyết', c: [8, 4],   hp: 17000, m: 2.0, g: { kiem: 10, giao: 6, cung: 8, ky: 4, voi: 1 }, reward: 160000 },
+  { name: 'Kinh thành Bóng Đêm', c: [31, 22], hp: 22000, m: 2.4, g: { kiem: 12, giao: 6, cung: 10, ky: 6, voi: 2 }, reward: 240000 },
+  { name: 'Hoàng thành Đế Vương', c: [29, 6], hp: 30000, m: 3.0, g: { kiem: 14, giao: 8, cung: 12, ky: 8, voi: 4 }, reward: 400000 },
+];
+const HOME = [7, 27];
+// ---- terrain and regions (fixed, seeded)
+const TER = [], ZONE = [];
 {
   let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < CN; i++) { TER.push([]); for (let j = 0; j < CN; j++) {
-    const d = i + j + Math.sin(i * 0.8) * 1.3 + Math.cos(j * 0.6) * 1.1;
-    TER[i].push(d > 22 ? 'sea' : d > 19.2 ? 'sand' : 'land');
+  for (let i = 0; i < CN; i++) { TER.push([]); ZONE.push([]); for (let j = 0; j < CN; j++) {
+    const d = j - (31 + Math.sin(i * 0.45) * 1.6 + Math.cos(i * 0.21) * 1.2);
+    TER[i].push(d > 1.2 ? 'sea' : d > -1.3 ? 'sand' : 'land');
+    // nearest centre owns the tile: -1 = home, k = enemy camp k
+    let best = -1, bd = Math.hypot(i - HOME[0], j - HOME[1]) * 0.85;
+    CAMPS.forEach((c, k) => { const dd = Math.hypot(i - c.c[0], j - c.c[1]); if (dd < bd) { bd = dd; best = k; } });
+    ZONE[i].push(best);
   } }
-  TER.deco = []; for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) if (TER[i][j] === 'land' && r() < 0.16) TER.deco.push([i, j, r() < 0.6 ? 'deciduous-tree' : 'evergreen-tree']);
+  TER.deco = []; for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) if (TER[i][j] === 'land' && r() < 0.13) TER.deco.push([i, j, r() < 0.55 ? 'deciduous-tree' : r() < 0.7 ? 'evergreen-tree' : 'rock']);
 }
-let CT = { b: [], ts: 0 };
+// ---- saved state
+let CT = null;
+function freshCity() {
+  const b = [{ k: 'toathi', i: HOME[0], j: HOME[1], lv: 1, c: 0 }];
+  for (let i = 3; i < 12; i++) b.push({ k: 'duong', i, j: HOME[1] - 2, lv: 1, c: 0 });
+  return { open: false, b, ts: 0, t: 0, units: [], camps: CAMPS.map(c => ({ hp: c.hp, dead: false })), raidT: 300, upT: 60 };
+}
 try { const c = JSON.parse(localStorage.getItem(CITY_KEY) || 'null'); if (c && Array.isArray(c.b)) CT = c; } catch (e) {}
-if (!CT.b.length) for (let j = 3; j < 14; j++) CT.b.push({ k: 'duong', i: 6, j, lv: 1, c: 0 });
-const saveCity = () => { CT.ts = Date.now(); try { localStorage.setItem(CITY_KEY, JSON.stringify(CT)); } catch (e) {} };
+if (!CT) CT = freshCity();
+const saveCity = () => {
+  CT.ts = Date.now();
+  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp) }));
+  try { localStorage.setItem(CITY_KEY, JSON.stringify(CT)); } catch (e) {}
+};
 const cAt = (i, j) => CT.b.find(b => b.i === i && b.j === j);
 const ter = (i, j) => (i < 0 || j < 0 || i >= CN || j >= CN) ? null : TER[i][j];
-const fits = (k, i, j) => { const t = ter(i, j), on = CB[k].on; return !!t && !cAt(i, j) && (on === 'any' ? true : on === t) && !(t !== 'land' && k === 'duong'); };
+const owned = (i, j) => { const z = ZONE[i] && ZONE[i][j]; return z === -1 || (z != null && CT.camps[z] && CT.camps[z].dead); };
+const fits = (k, i, j) => { const t = ter(i, j), on = CB[k].on; return !!t && owned(i, j) && !cAt(i, j) && (on === 'any' ? true : on === t) && !(t !== 'land' && k === 'duong'); };
 const nearRoad = b => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => { const n = cAt(b.i + a, b.j + c); return n && n.k === 'duong'; });
-const cPop = () => CT.b.reduce((s, b) => s + (CB[b.k].pop || 0) * b.lv, 0);
-const cJoy = () => CT.b.reduce((s, b) => s + (CB[b.k].joy || 0) * b.lv, 0);
+const alive = b => !b.ruin;
+const cPop = () => CT.b.reduce((s, b) => s + (alive(b) ? (CB[b.k].pop || 0) * b.lv : 0), 0);
+const cJoy = () => CT.b.reduce((s, b) => s + (alive(b) ? (CB[b.k].joy || 0) * b.lv : 0), 0);
 const joyMul = () => 1 + Math.min(0.6, cJoy() * 0.01);
-// sea and beach buildings do not need roads
-const bInc = b => { const d = CB[b.k]; if (!d.inc) return 0; return d.inc * CLV.mul[b.lv - 1] * joyMul() * (d.on === 'land' && !nearRoad(b) ? 0.5 : 1); };
+const armyCap = () => 6 + Math.floor(cPop() / 6);
+const bLv = k => CT.b.filter(b => b.k === k && alive(b)).reduce((m, b) => Math.max(m, b.lv), 0);
+const bInc = b => { const d = CB[b.k]; if (!d.inc || b.ruin) return 0; return d.inc * CLV.mul[b.lv - 1] * joyMul() * (d.on === 'land' && !nearRoad(b) && b.k !== 'toathi' ? 0.5 : 1); };
 const cInc = () => CT.b.reduce((s, b) => s + bInc(b), 0);
 function cityAccrue(sec) { for (const b of CT.b) { const v = bInc(b); if (v) b.c = Math.min(v * CAP_SEC, (b.c || 0) + v * sec); } }
 function cityCatchUp() { if (CT.ts) cityAccrue(Math.min(7200, Math.max(0, (Date.now() - CT.ts) / 1000))); CT.ts = Date.now(); }
+const CW = CN * TW, CHh = CN * TH + 220, COX = CN * TW / 2, COY = 170;
+const isoXY = (i, j) => [(i - j) * TW / 2 + COX, (i + j) * TH / 2 + COY];
+function tileOf(x, y) { const a = (x - COX) / (TW / 2), b = (y - COY) / (TH / 2); return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; }
+const walkable = (x, y) => { const [i, j] = tileOf(x, y); const t = ter(i, j); return t && t !== 'sea'; };
+let CFX = [];
 function collectB(b, quiet) {
   const v = Math.floor(b.c || 0); if (v < 1) return 0;
   b.c -= v; addGold(v);
@@ -62,54 +113,285 @@ function collectB(b, quiet) {
 }
 function collectAll(quiet) { let s = 0; for (const b of CT.b) s += collectB(b, true); if (s && !quiet) { toast(`Thu được ${nf(s)} xu`); sfx('coin'); } saveGold(); return s; }
 
+// ---- armies (live; only your own troops are saved)
+let UN = [], warReady = false; // every unit on the map: { k, team, camp, x, y, hp, max, atk, cdT, ord, post, sel }
+const trainYard = k => ({ linh: 'linh', cung: 'ban', ngua: 'ngua', voi: 'voi' })[EU[k].b];
+function mkUnit(k, team, x, y, m = 1, extra = {}) {
+  const d = EU[k];
+  const hpM = team > 0 ? 1 + 0.2 * Math.max(0, bLv(trainYard(k)) - 1) : m * 1.1;
+  const atkM = team > 0 ? 1 + 0.2 * bLv('ren') : m;
+  const hp = Math.round(d.hp * hpM);
+  return Object.assign({ k, team, x, y, hp, max: hp, atk: d.atk * atkM, cdT: rnd(0, 0.6), hurt: 0, seed: rnd(0, 6), moving: false, ord: null, post: [x, y], sel: false }, extra);
+}
+function spawnGarrison(ci, k) {
+  const C = CAMPS[ci], [fx, fy] = isoXY(...C.c);
+  for (let n = 0; n < 20; n++) {
+    const a = rnd(0, 7), r = rnd(70, 170), x = fx + Math.cos(a) * r, y = fy + Math.sin(a) * r * 0.55;
+    if (walkable(x, y)) { UN.push(mkUnit(k, -1, x, y, C.m, { camp: ci, post: [x, y] })); return; }
+  }
+}
+function initArmies() {
+  UN = [];
+  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); UN.push(n); }
+  CAMPS.forEach((C, ci) => { if (CT.camps[ci].dead) return; for (const [k, n] of Object.entries(C.g)) for (let q = 0; q < n; q++) spawnGarrison(ci, k); });
+}
+const fortXY = ci => isoXY(...CAMPS[ci].c);
+const fortAlive = ci => !CT.camps[ci].dead;
+const myUnits = () => UN.filter(u => u.team > 0);
+const queued = () => CT.b.reduce((s, b) => s + ((b.q && b.q.length) || 0), 0);
+function recruit(b, k) {
+  const c = CU[k].cost;
+  if (b.ruin) { toast('Công trình đang bị phá, hãy sửa trước'); return; }
+  if (myUnits().length + queued() >= armyCap()) { toast(`Quân số tối đa ${armyCap()} người. Xây thêm nhà cho dân để nuôi thêm quân.`); return; }
+  if ((b.q || []).length >= 5) { toast('Mỗi nơi luyện tối đa 5 lính một lúc'); return; }
+  if (gold() < c) { toast(`Cần ${nf(c)} xu`); return; }
+  addGold(-c); (b.q = b.q || []).push({ k, t: CU[k].train * (1 - 0.15 * (b.lv - 1)) }); sfx('pop'); saveGold(); cSideKey = '';
+}
+// ---- combat
+function hitUnit(u, tgt, dmg) {
+  tgt.hp -= dmg; tgt.hurt = 0.18;
+  if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: tgt.x, ty: tgt.y - 20, life: 0.3, dur: 0.3 });
+  else if (Math.random() < 0.5) CFX.push({ t: 'img', img: 'collision', x: (u.x + tgt.x) / 2, y: tgt.y - 22, life: 0.2, s: 26 });
+}
+function hitBuilding(u, b, dmg) {
+  if (b.ruin) return;
+  b.hp = (b.hp ?? bHpMax(b)) - dmg;
+  const [x, y] = isoXY(b.i, b.j);
+  if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 40, life: 0.3, dur: 0.3 });
+  if (b.hp <= 0) { b.hp = 0; b.ruin = true; b.q = []; toast(`🔥 Giặc đã phá ${CB[b.k].name}! Bấm vào để sửa.`); cSideKey = ''; }
+}
+function hitFort(u, ci, dmg) {
+  const st = CT.camps[ci]; if (st.dead) return;
+  const v = dmg * (EU[u.k].vsB || 1);
+  st.hp -= v;
+  const [x, y] = fortXY(ci);
+  if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 60, life: 0.3, dur: 0.3 });
+  if (Math.random() < 0.15) CFX.push({ t: 'txt', txt: '-' + Math.round(v), x: x + rnd(-30, 30), y: y - 90, life: 0.8, c: '#ffd54a' });
+  if (st.hp <= 0) takeCamp(ci);
+}
+function takeCamp(ci) {
+  const C = CAMPS[ci], st = CT.camps[ci];
+  st.hp = 0; st.dead = true;
+  UN = UN.filter(u => !(u.team < 0 && u.camp === ci && !u.raid));
+  for (const u of UN) if (u.ord && u.ord.fort === ci) u.ord = null;
+  addGold(C.reward); saveGold(); sfx('up'); CBG = null; MINI = null; saveCity(); cSideKey = '';
+  const left = CT.camps.filter(c => !c.dead).length;
+  eMsg(left ? `Đã chiếm ${C.name}!` : 'Bạn đã thống nhất cả vùng đất!', `Thưởng ${nf(C.reward)} xu. Vùng đất quanh ${C.name} giờ là của bạn, có thể xây nhà cửa ở đó.` + (left ? ` Còn ${left} đạo quân giặc, chúng sẽ kéo quân đến trả thù.` : ''), [['Tiếp tục', 'g', () => {}]]);
+}
+function nearestFoe(u, range) {
+  let best = null, bd = range;
+  for (const o of UN) { if (o.team === u.team || o.hp <= 0) continue; const d = Math.hypot(o.x - u.x, (o.y - u.y) * 1.4); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function nearestBuilding(u) {
+  let best = null, bd = 1e9;
+  for (const b of CT.b) { if (b.ruin || CB[b.k].hp === 0) continue; const [x, y] = isoXY(b.i, b.j), d = Math.hypot(x - u.x, (y - u.y) * 1.4); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function stepTo(u, tx, ty, dt) {
+  const d = Math.hypot(tx - u.x, ty - u.y); if (d < 3) { u.moving = false; return 0; }
+  const sp = EU[u.k].sp * 1.6 * dt, a = Math.atan2(ty - u.y, tx - u.x);
+  for (const off of [0, 0.7, -0.7, 1.4, -1.4]) {
+    const nx = u.x + Math.cos(a + off) * Math.min(sp, d), ny = u.y + Math.sin(a + off) * Math.min(sp, d);
+    if (walkable(nx, ny)) { u.dirR = nx > u.x; u.x = nx; u.y = ny; u.moving = true; return d; }
+  }
+  u.moving = false; return d;
+}
+function strike(u, dt, fn) { u.moving = false; u.cdT -= dt; if (u.cdT > 0) return; u.cdT = EU[u.k].cd; u.lunge = 0.15; fn(); }
+const dmgVs = (u, t) => u.atk * ((EU[u.k].vs && EU[u.k].vs[t.k]) || 1);
+function stepUnit(u, dt) {
+  const d = EU[u.k], rng = d.rng * 1.4 + 18;
+  u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, (u.lunge || 0) - dt);
+  // attack order on a fortress: fight the defenders on the way, then hit the walls
+  if (u.team > 0 && u.ord && u.ord.fort != null) {
+    if (!fortAlive(u.ord.fort)) { u.ord = null; return; }
+    const near = nearestFoe(u, SIGHT);
+    if (near) { if (Math.hypot(near.x - u.x, near.y - u.y) <= rng) return strike(u, dt, () => hitUnit(u, near, dmgVs(u, near))); stepTo(u, near.x, near.y, dt); return; }
+    const [fx, fy] = fortXY(u.ord.fort);
+    if (Math.hypot(fx - u.x, fy - u.y) <= rng + 60) return strike(u, dt, () => hitFort(u, u.ord.fort, u.atk));
+    stepTo(u, fx + (u.seed - 3) * 10, fy + 30, dt); return;
+  }
+  if (u.ord && u.ord.unit) {
+    const t = u.ord.unit;
+    if (t.hp <= 0 || !UN.includes(t)) u.ord = null;
+    else { if (Math.hypot(t.x - u.x, t.y - u.y) <= rng) return strike(u, dt, () => hitUnit(u, t, dmgVs(u, t))); stepTo(u, t.x, t.y, dt); return; }
+  }
+  // move order: walk there, ignoring enemies on the way
+  if (u.ord && u.ord.move) {
+    const [tx, ty] = u.ord.move;
+    if (stepTo(u, tx, ty, dt) < 6) { u.post = [tx, ty]; u.ord = null; }
+    return;
+  }
+  const sight = u.team > 0 ? SIGHT : u.raid ? 320 : 260;
+  const foe = nearestFoe(u, sight);
+  if (u.team < 0 && !u.raid && foe) {
+    // garrisons do not chase too far from their fortress
+    const [fx, fy] = fortXY(u.camp);
+    if (Math.hypot(foe.x - fx, foe.y - fy) > 520) { stepTo(u, ...u.post, dt); return; }
+  }
+  if (foe) {
+    if (Math.hypot(foe.x - u.x, foe.y - u.y) <= rng) return strike(u, dt, () => hitUnit(u, foe, dmgVs(u, foe)));
+    stepTo(u, foe.x, foe.y, dt); return;
+  }
+  if (u.team < 0 && u.raid) {
+    const b = nearestBuilding(u);
+    if (!b) { u.raid = false; return; }
+    const [bx, by] = isoXY(b.i, b.j);
+    if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitBuilding(u, b, u.atk * (d.vsB || 1)));
+    stepTo(u, bx, by, dt); return;
+  }
+  stepTo(u, ...u.post, dt);
+}
+function towers(dt) {
+  for (const b of CT.b) {
+    const T = CB[b.k].tower; if (!T || b.ruin) continue;
+    b.cd = (b.cd || 0) - dt; if (b.cd > 0) continue;
+    const [x, y] = isoXY(b.i, b.j);
+    let best = null, bd = TOWER_RNG;
+    for (const u of UN) { if (u.team > 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
+    if (!best) continue;
+    b.cd = 1.1; best.hp -= T[b.lv - 1]; best.hurt = 0.18;
+    CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
+  }
+}
+function launchRaid() {
+  const live = CAMPS.map((_, i) => i).filter(fortAlive);
+  if (!live.length) return;
+  // the nearest living camps raid most often; later in the game the raids get bigger
+  const ci = live[Math.random() < 0.6 ? 0 : Math.floor(Math.random() * live.length)], C = CAMPS[ci];
+  const n = Math.min(30, 3 + ci * 2 + Math.floor(CT.t / 150));
+  const types = Object.keys(C.g), [fx, fy] = fortXY(ci);
+  for (let q = 0; q < n; q++) {
+    const k = types[Math.floor(Math.random() * types.length)], x = fx + rnd(-60, 60), y = fy + rnd(10, 60), ok = walkable(x, y);
+    UN.push(mkUnit(k, -1, ok ? x : fx, ok ? y : fy + 40, C.m, { camp: ci, raid: true }));
+  }
+  toast(`⚠️ ${C.name} kéo ${n} quân đến đánh phá thành phố!`);
+}
+function warUpdate(dt) {
+  CT.t += dt;
+  for (const b of CT.b) {
+    if (!b.q || !b.q.length || b.ruin) continue;
+    b.q[0].t -= dt;
+    if (b.q[0].t <= 0) {
+      const k = b.q.shift().k, [x, y] = isoXY(b.i, b.j), u = mkUnit(k, 1, x + rnd(-30, 30), y + 30 + rnd(0, 20));
+      u.post = [u.x, u.y]; if (CT.rally) u.ord = { move: [CT.rally[0] + rnd(-40, 40), CT.rally[1] + rnd(-20, 20)] };
+      UN.push(u); cSideKey = '';
+    }
+  }
+  // garrisons rebuild slowly and fortresses repair themselves
+  CT.regenT = (CT.regenT || 20) - dt;
+  if (CT.regenT <= 0) {
+    CT.regenT = 20;
+    CAMPS.forEach((C, ci) => {
+      if (!fortAlive(ci)) return;
+      const have = UN.filter(u => u.team < 0 && u.camp === ci && !u.raid).length, want = Object.values(C.g).reduce((s, n) => s + n, 0);
+      if (have < want) { const ks = Object.keys(C.g); spawnGarrison(ci, ks[Math.floor(Math.random() * ks.length)]); }
+      CT.camps[ci].hp = Math.min(C.hp, CT.camps[ci].hp + C.hp * 0.01);
+    });
+  }
+  const before = CT.raidT;
+  CT.raidT -= dt;
+  if (before > 30 && CT.raidT <= 30 && CT.camps.some(c => !c.dead)) toast('⚠️ Giặc sắp kéo quân đến đánh trong 30 giây!');
+  if (CT.raidT <= 0) { CT.raidT = Math.max(70, 180 - CT.t / 30); launchRaid(); }
+  // upkeep
+  CT.upT -= dt;
+  if (CT.upT <= 0) {
+    CT.upT = 60;
+    const cost = Math.round(myUnits().reduce((s, u) => s + CU[u.k].cost * UPKEEP, 0));
+    if (cost) {
+      if (gold() >= cost) { addGold(-cost); CFX.push({ t: 'txt', txt: `Lương quân -${nf(cost)}`, x: isoXY(...HOME)[0], y: isoXY(...HOME)[1] - 140, life: 1.6, c: '#ff9b8f' }); }
+      else { const u = myUnits()[0]; if (u) { u.hp = 0; toast('Không đủ tiền trả lương, một người lính đã bỏ đi!'); } }
+    }
+  }
+  for (const u of UN) if (u.hp > 0) stepUnit(u, dt);
+  towers(dt);
+  for (let k = UN.length - 1; k >= 0; k--) {
+    const u = UN[k]; if (u.hp > 0) continue;
+    UN.splice(k, 1);
+    CFX.push({ t: 'img', img: 'skull', x: u.x, y: u.y - 20, life: 0.7, s: 30, vy: -30 });
+    if (u.team < 0) { const g = Math.round(CU[u.k].cost * 0.15 * CAMPS[u.camp].m); addGold(g); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
+    else cSideKey = '';
+  }
+}
+// ---- auto play: collect coins, repair, keep a balanced army at home
+let cAutoT = 0;
+function cityAuto(dt) {
+  cAutoT -= dt; if (cAutoT > 0) return;
+  cAutoT = 2;
+  collectAll(true);
+  for (const b of CT.b) if (b.ruin && gold() > CB[b.k].cost * 0.3 + 40000) repairB(b, true);
+  const want = { kiem: 4, giao: 2, cung: 4, ky: 2, voi: 1 }, mine = myUnits(), opts = [];
+  for (const b of CT.b) if (CB[b.k].trains && !b.ruin && (b.q || []).length < 2) for (const k of CB[b.k].trains) opts.push([b, k]);
+  if (opts.length && gold() > 30000 && mine.length + queued() < armyCap()) {
+    opts.sort((p, q) => mine.filter(u => u.k === p[1]).length / want[p[1]] - mine.filter(u => u.k === q[1]).length / want[q[1]]);
+    recruit(...opts[0]);
+  }
+}
+function repairB(b, quiet) {
+  const c = Math.round(CB[b.k].cost * 0.3 + (b.k === 'toathi' ? 20000 : 0));
+  if (gold() < c) { if (!quiet) toast(`Cần ${nf(c)} xu để sửa`); return; }
+  addGold(-c); b.ruin = false; b.hp = bHpMax(b); saveGold(); saveCity(); cSideKey = '';
+  if (!quiet) { toast(`Đã sửa ${CB[b.k].name}`); sfx('up'); }
+}
+
 // ---- view
 const ccv = $('ccv'), cctx = ccv.getContext('2d');
-let CSC = 1, cZoom = 0.8, ccx = 0, ccy = 0, cSel = 'nha', cHover = null, cMode = 'build', CFX = [], cT = 0, cars = [], cAutoT = 0, cSideKey = '', cHudT = 0, cSaveT = 5;
-const CW = CN * TW, CHh = CN * TH + 180, COX = CN * TW / 2, COY = 150;
-const isoXY = (i, j) => [(i - j) * TW / 2 + COX, (i + j) * TH / 2 + COY];
+let CSC = 1, cZoom = 1, ccx = 0, ccy = 0, cSel = 'nha', cHover = null, cMode = 'build', cT = 0, cars = [], cSideKey = '', cHudT = 0, cSaveT = 5;
 function cfit() {
   const st = $('cStage'), cw = st.clientWidth, ch = st.clientHeight; if (!cw || !ch) return;
   ccv.width = Math.round(cw * dpr); ccv.height = Math.round(ch * dpr);
-  CSC = Math.max(cw / CW, ch / CHh) * cZoom * 1.25; cCam(ccx, ccy);
+  CSC = (ch / 700) * cZoom; cCam(ccx, ccy);
 }
 new ResizeObserver(cfit).observe($('cStage'));
-function cCam(x, y) {
-  const vw = ccv.width / dpr / CSC, vh = ccv.height / dpr / CSC;
-  ccx = Math.max(-80, Math.min(x, CW - vw + 80)); ccy = Math.max(-60, Math.min(y, CHh - vh + 60));
-}
-function cZoomBy(f) {
-  const vw = ccv.width / dpr / CSC, vh = ccv.height / dpr / CSC, cx = ccx + vw / 2, cy = ccy + vh / 2;
-  cZoom = Math.max(0.55, Math.min(2.2, cZoom * f)); cfit();
-  const nw = ccv.width / dpr / CSC, nh = ccv.height / dpr / CSC; cCam(cx - nw / 2, cy - nh / 2);
-}
-function tileAt(px, py) {
-  const x = px / CSC + ccx, y = py / CSC + ccy, a = (x - COX) / (TW / 2), b = (y - COY) / (TH / 2);
-  const i = Math.round((a + b) / 2), j = Math.round((b - a) / 2);
-  return ter(i, j) ? [i, j] : null;
-}
+const cVW = () => ccv.width / dpr / CSC, cVH = () => ccv.height / dpr / CSC;
+function cCam(x, y) { ccx = Math.max(-200, Math.min(x, CW - cVW() + 200)); ccy = Math.max(-100, Math.min(y, CHh - cVH() + 100)); }
+function cLook(x, y) { cCam(x - cVW() / 2, y - cVH() / 2); }
+function cZoomBy(f) { const cx = ccx + cVW() / 2, cy = ccy + cVH() / 2; cZoom = Math.max(0.35, Math.min(2, cZoom * f)); cfit(); cLook(cx, cy); }
 function diamond(c, x, y, w = TW, h = TH) { c.beginPath(); c.moveTo(x, y - h / 2); c.lineTo(x + w / 2, y); c.lineTo(x, y + h / 2); c.lineTo(x - w / 2, y); c.closePath(); }
-// cached ground: land blocks with side faces, beach, sea
+// cached ground: land blocks with side faces, beach, sea; enemy land is darker, with a red border
 let CBG = null;
 function cGround() {
   if (CBG && CBG.ok === (imgsLeft === 0)) return CBG;
-  const R = 1.5, c = document.createElement('canvas'); c.width = CW * R; c.height = CHh * R; c.ok = imgsLeft === 0;
-  const g = c.getContext('2d'); g.scale(R, R);
+  const c = document.createElement('canvas'); c.width = CW; c.height = CHh; c.ok = imgsLeft === 0;
+  const g = c.getContext('2d');
   let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let s = 0; s < CN * 2 - 1; s++) for (let i = 0; i < CN; i++) {
     const j = s - i; if (j < 0 || j >= CN) continue;
-    const t = TER[i][j], [x, y] = isoXY(i, j);
+    const t = TER[i][j], [x, y] = isoXY(i, j), mine = owned(i, j);
     if (t === 'sea') { diamond(g, x, y + 8); g.fillStyle = (i + j) % 2 ? '#3fa7d6' : '#47afdd'; g.fill(); continue; }
-    const top = t === 'land' ? ((i * 7 + j * 3) % 5 ? '#7cc653' : '#86cf5c') : ((i + j) % 2 ? '#f2d99b' : '#efd391');
-    const side1 = t === 'land' ? '#8a5a2e' : '#c9a86a', side2 = t === 'land' ? '#6b4423' : '#b0905a';
-    const h = 12;
+    const top = t === 'land' ? (mine ? ((i * 7 + j * 3) % 5 ? '#7cc653' : '#86cf5c') : ((i * 7 + j * 3) % 5 ? '#8fa65a' : '#98ad63')) : ((i + j) % 2 ? '#f2d99b' : '#efd391');
+    const side1 = t === 'land' ? '#8a5a2e' : '#c9a86a', side2 = t === 'land' ? '#6b4423' : '#b0905a', h = 12;
     g.fillStyle = side1; g.beginPath(); g.moveTo(x - TW / 2, y); g.lineTo(x, y + TH / 2); g.lineTo(x, y + TH / 2 + h); g.lineTo(x - TW / 2, y + h); g.fill();
     g.fillStyle = side2; g.beginPath(); g.moveTo(x + TW / 2, y); g.lineTo(x, y + TH / 2); g.lineTo(x, y + TH / 2 + h); g.lineTo(x + TW / 2, y + h); g.fill();
     diamond(g, x, y); g.fillStyle = top; g.fill();
-    if (t === 'land') { g.strokeStyle = '#ffffff22'; g.lineWidth = 1; g.stroke(); for (let n = 0; n < 4; n++) { g.fillStyle = r() < 0.5 ? '#6ab443' : '#9ad86e'; g.fillRect(x + rnd(-26, 26), y + rnd(-8, 8), 2, 4); } }
-    else for (let n = 0; n < 5; n++) { g.fillStyle = '#d9bd7c'; g.fillRect(x + rnd(-28, 28), y + rnd(-9, 9), 2, 2); }
+    if (t === 'land') { g.strokeStyle = '#ffffff1c'; g.lineWidth = 1; g.stroke(); for (let n = 0; n < 3; n++) { g.fillStyle = r() < 0.5 ? '#6ab443' : '#9ad86e'; g.fillRect(x + (r() - 0.5) * 52, y + (r() - 0.5) * 16, 2, 4); } }
+    else for (let n = 0; n < 4; n++) { g.fillStyle = '#d9bd7c'; g.fillRect(x + (r() - 0.5) * 56, y + (r() - 0.5) * 18, 2, 2); }
   }
+  // border between your land and enemy land
+  g.strokeStyle = '#ff5b4fcc'; g.lineWidth = 3; g.setLineDash([8, 6]);
+  for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) {
+    if (TER[i][j] === 'sea' || !owned(i, j)) continue;
+    const [x, y] = isoXY(i, j);
+    for (const [a, b2, x0, y0, x1, y1] of [[1, 0, 0, -1, 1, 0], [0, 1, 1, 0, 0, 1], [-1, 0, 0, 1, -1, 0], [0, -1, -1, 0, 0, -1]])
+      if (ter(i + a, j + b2) && TER[i + a][j + b2] !== 'sea' && !owned(i + a, j + b2)) { g.beginPath(); g.moveTo(x + x0 * TW / 2, y + y0 * TH / 2); g.lineTo(x + x1 * TW / 2, y + y1 * TH / 2); g.stroke(); }
+  }
+  g.setLineDash([]);
   CBG = c; return c;
 }
+// minimap
+let MINI = null; const MW = 200, MH = 100;
+function miniBase() {
+  if (MINI) return MINI;
+  const c = document.createElement('canvas'); c.width = MW * 2; c.height = MH * 2; const g = c.getContext('2d'); g.scale(2, 2);
+  for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) {
+    const t = TER[i][j], x = (i - j) / CN * MW / 2 + MW / 2, y = (i + j + 1) / CN * MH / 2;
+    g.fillStyle = t === 'sea' ? '#3fa7d6' : t === 'sand' ? '#efd391' : owned(i, j) ? '#6fbf47' : '#9b8a5a';
+    g.beginPath(); g.moveTo(x, y - 1.6); g.lineTo(x + 3, y); g.lineTo(x, y + 1.6); g.lineTo(x - 3, y); g.fill();
+  }
+  MINI = c; return c;
+}
+const miniPos = (cw, ch) => [10, ch - MH - 12];
+const toMini = (x, y) => [x / CW * MW, (y - COY + TH / 2) / (CN * TH) * MH];
 function drawRoad(c, b) {
   const [x, y] = isoXY(b.i, b.j);
   diamond(c, x, y, TW * 0.98, TH * 0.98); c.fillStyle = '#7d7f86'; c.fill();
@@ -119,40 +401,78 @@ function drawRoad(c, b) {
   for (const [a, d] of link) { const [nx, ny] = isoXY(b.i + a, b.j + d); c.beginPath(); c.moveTo(x, y); c.lineTo((x + nx) / 2, (y + ny) / 2); c.stroke(); }
   c.setLineDash([]);
 }
+function cBar(c, x, y, w, p, col, h = 6) { c.fillStyle = '#0008'; rr(x, y, w, h, h / 2, c); c.fill(); c.fillStyle = col; rr(x + 1, y + 1, (w - 2) * Math.max(0, Math.min(1, p)), h - 2, h / 2 - 1, c); c.fill(); }
+function cText(c, t, x, y, size, col) { c.font = `800 ${size}px "Baloo 2",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#3b2412'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); }
+function drawUnitC(c, u) {
+  const d = EU[u.k], s = d.size * 0.85, bob = u.moving ? Math.abs(Math.sin(cT * 9 + u.seed)) * 3 : 0;
+  shadow(u.x, u.y, s * 0.32, s * 0.1, 0.28, c);
+  c.fillStyle = u.team > 0 ? '#2f6fd6aa' : '#c8372daa'; c.beginPath(); c.ellipse(u.x, u.y, s * 0.28, s * 0.09, 0, 0, 7); c.fill();
+  if (u.sel) { c.strokeStyle = '#ffd54a'; c.lineWidth = 3; c.beginPath(); c.ellipse(u.x, u.y, s * 0.4, s * 0.14, 0, 0, 7); c.stroke(); }
+  if (u.hurt > 0) c.globalAlpha = 0.6;
+  const lx = u.lunge > 0 ? (u.dirR ? 5 : -5) : 0;
+  spr(d.img, u.x + lx, u.y - s * 0.42 - bob, s, !!u.dirR, c);
+  if (d.ranged) spr('bow-and-arrow', u.x + (u.dirR ? 1 : -1) * s * 0.3, u.y - s * 0.38 - bob, s * 0.45, !u.dirR, c);
+  c.globalAlpha = 1;
+  const px = u.x - s * 0.3, py = u.y - s * 0.95 - bob;
+  c.fillStyle = '#5a3a1e'; c.fillRect(px - 1, py, 2, 14);
+  c.fillStyle = u.team > 0 ? '#2f6fd6' : '#c8372d'; c.beginPath(); c.moveTo(px, py); c.lineTo(px + 11, py + 4); c.lineTo(px, py + 8); c.fill();
+  if (u.hp < u.max) cBar(c, u.x - s * 0.3, u.y - s - bob, s * 0.6, u.hp / u.max, u.team > 0 ? '#4fb2ff' : '#ff5b4f', 5);
+}
 function cDraw(dt) {
-  const c = cctx, cw = ccv.width / dpr, ch = ccv.height / dpr;
+  const c = cctx, cw = ccv.width / dpr, ch = ccv.height / dpr, vw = cVW(), vh = cVH();
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sky = c.createLinearGradient(0, 0, 0, ch); sky.addColorStop(0, '#2f8fc4'); sky.addColorStop(1, '#2a7fb3'); c.fillStyle = sky; c.fillRect(0, 0, cw, ch);
+  c.fillStyle = '#2a7fb3'; c.fillRect(0, 0, cw, ch);
   c.setTransform(dpr * CSC, 0, 0, dpr * CSC, -ccx * CSC * dpr, -ccy * CSC * dpr);
-  // open sea waves around the island
+  const inView = (x, y, m = 140) => x > ccx - m && x < ccx + vw + m && y > ccy - m && y < ccy + vh + m * 1.5;
   c.strokeStyle = '#ffffff40'; c.lineWidth = 2;
-  for (let n = 0; n < 40; n++) { const wx = (n * 197) % CW, wy = (n * 131) % CHh + Math.sin(cT + n) * 4; c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 12, wy - 6, wx + 24, wy); c.stroke(); }
+  for (let n = 0; n < 80; n++) { const wx = (n * 397) % CW, wy = (n * 233) % CHh + Math.sin(cT + n) * 4; if (!inView(wx, wy, 30)) continue; c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 12, wy - 6, wx + 24, wy); c.stroke(); }
   c.drawImage(cGround(), 0, 0, CW, CHh);
-  // shimmering water on sea tiles
-  c.fillStyle = '#ffffff30';
-  for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) if (TER[i][j] === 'sea' && (i * 3 + j) % 4 === 0) { const [x, y] = isoXY(i, j); c.fillRect(x - 10 + Math.sin(cT * 1.5 + i) * 8, y + 6, 18, 2); }
-  for (const b of CT.b) if (b.k === 'duong') drawRoad(c, b);
-  // placement preview
-  if (cHover && cMode === 'build') {
+  for (const b of CT.b) if (b.k === 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) drawRoad(c, b); }
+  if (CT.rally) spr('triangular-flag', CT.rally[0], CT.rally[1] - 20, 34, false, c);
+  if (cHover && cMode === 'build' && !UN.some(u => u.sel)) {
     const [i, j] = cHover, [x, y] = isoXY(i, j), ok = fits(cSel, i, j);
     diamond(c, x, y); c.fillStyle = ok ? '#5fe36a66' : '#ff5b4f55'; c.fill(); c.strokeStyle = ok ? '#2f9e3a' : '#c8372d'; c.lineWidth = 2; c.stroke();
-  } else if (cHover) { const [x, y] = isoXY(...cHover); diamond(c, x, y); c.strokeStyle = cMode === 'del' ? '#c8372d' : '#ffd54a'; c.lineWidth = 3; c.stroke(); }
-  // everything standing on tiles, back to front
+  } else if (cHover && cMode === 'del') { const [x, y] = isoXY(...cHover); diamond(c, x, y); c.strokeStyle = '#c8372d'; c.lineWidth = 3; c.stroke(); }
+  // everything standing on the ground, back to front
   const list = [];
-  for (const b of CT.b) if (b.k !== 'duong') list.push([b.i + b.j, 0, b]);
-  for (const [i, j, n] of TER.deco) if (!cAt(i, j)) list.push([i + j - 0.1, 1, [i, j, n]]);
-  for (const car of cars) list.push([car.s, 2, car]);
+  for (const b of CT.b) if (b.k !== 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) list.push([y, 0, b]); }
+  for (const [i, j, n] of TER.deco) if (!cAt(i, j)) { const [x, y] = isoXY(i, j); if (inView(x, y)) list.push([y - 2, 1, [x, y, n]]); }
+  for (const car of cars) if (inView(car.x, car.y)) list.push([car.y, 2, car]);
+  for (const u of UN) if (inView(u.x, u.y)) list.push([u.y + 4, 3, u]);
+  CAMPS.forEach((C, ci) => { const [x, y] = fortXY(ci); if (inView(x, y, 260)) list.push([y + 10, 4, ci]); });
   list.sort((p, q) => p[0] - q[0]);
   for (const [, t, o] of list) {
-    if (t === 1) { const [x, y] = isoXY(o[0], o[1]); shadow(x, y + 6, 20, 7, 0.2, c); spr(o[2], x, y - 18, 52, false, c); continue; }
-    if (t === 2) { const flip = o.dx < 0; spr(o.img, o.x, o.y - 10, 30, flip, c); continue; }
+    if (t === 1) { const [x, y, n] = o; shadow(x, y + 4, 18, 6, 0.2, c); spr(n, x, y - 16, n === 'rock' ? 34 : 50, false, c); continue; }
+    if (t === 2) { spr(o.img, o.x, o.y - 10, 30, o.dx < 0, c); continue; }
+    if (t === 3) { drawUnitC(c, o); continue; }
+    if (t === 4) {
+      const ci = o, C = CAMPS[ci], st = CT.camps[ci], [x, y] = fortXY(ci);
+      if (st.dead) { spr('triangular-flag', x, y - 30, 50, false, c); cText(c, C.name, x, y + 26, 14, '#d7f0c4'); continue; }
+      shadow(x, y + 10, 90, 24, 0.3, c);
+      c.fillStyle = '#6e5f55'; diamond(c, x, y, TW * 2.2, TH * 2.2); c.fill();
+      spr('japanese-castle', x, y - 80, 190, false, c);
+      c.fillStyle = '#5a3a1e'; c.fillRect(x + 50, y - 190, 4, 50); c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(x + 54, y - 190); c.lineTo(x + 88, y - 180); c.lineTo(x + 54, y - 168); c.fill();
+      cBar(c, x - 80, y - 205, 160, st.hp / C.hp, '#ff5b4f', 12);
+      cText(c, `${C.name} · ${nf(st.hp)}`, x, y - 222, 16, '#fff6df');
+      if (st.hp / C.hp < 0.5) spr('fire', x + 20 * Math.sin(cT * 2), y - 90, 44, false, c);
+      continue;
+    }
     const d = CB[o.k], [x, y] = isoXY(o.i, o.j), sea = d.on === 'sea';
-    const s = (d.inc >= 60 || d.pop >= 40 ? 112 : o.k === 'cay' ? 60 : 92) * (1 + (o.lv - 1) * 0.08);
+    const s = (d.size || (d.inc >= 60 || d.pop >= 40 || d.cat === 'qs' ? 104 : o.k === 'cay' ? 60 : 90)) * (1 + (o.lv - 1) * 0.08);
     const bob = sea ? Math.sin(cT * 2 + o.i) * 3 : 0;
     shadow(x, y + 8, s * 0.36, s * 0.12, sea ? 0.15 : 0.25, c);
-    spr(d.img, x, y - s * 0.38 + bob, s, sea && Math.sin(cT * 0.3 + o.j) > 0, c);
-    if (o.lv > 1) { c.font = '700 13px "Baloo 2",sans-serif'; c.fillStyle = '#ffd54a'; c.textAlign = 'center'; c.fillText('★'.repeat(o.lv), x, y + 18); }
-    if (d.on === 'land' && d.inc && !nearRoad(o)) spr('construction', x + 30, y - 10, 22, false, c);
+    if (d.cat === 'qs' && o.k !== 'thap') { c.fillStyle = '#8a5a2e'; diamond(c, x, y + 2, TW * 0.9, TH * 0.9); c.fill(); c.fillStyle = '#c99a5b'; diamond(c, x, y, TW * 0.8, TH * 0.8); c.fill(); c.fillStyle = '#6b4423'; c.beginPath(); c.moveTo(x - 40, y - 50); c.lineTo(x, y - 86); c.lineTo(x + 40, y - 50); c.fill(); c.fillStyle = '#e0c08a'; rr(x - 34, y - 50, 68, 50, 6, c); c.fill(); }
+    if (o.ruin) c.globalAlpha = 0.45;
+    if (o.k === 'thap') { c.fillStyle = '#8f8678'; rr(x - 18, y - 110, 36, 112, 4, c); c.fill(); c.fillStyle = '#b3aa9b'; for (let n = 0; n < 3; n++) { rr(x - 21 + n * 15, y - 120, 11, 14, 2, c); c.fill(); } spr('shield', x, y - 60, 34, false, c); }
+    else if (d.cat === 'qs') spr(d.img, x, y - 30, 56, false, c);
+    else spr(d.img, x, y - s * 0.38 + bob, s, sea && Math.sin(cT * 0.3 + o.j) > 0, c);
+    c.globalAlpha = 1;
+    if (o.ruin) { spr('fire', x, y - 40 + Math.sin(cT * 6) * 3, 46, false, c); cText(c, 'Bấm để sửa', x, y + 14, 12, '#ffd9d4'); continue; }
+    if (d.cat === 'qs') cText(c, d.name, x, y + 16, 12, '#fff6df');
+    if (o.lv > 1) cText(c, '★'.repeat(o.lv), x, y + (d.cat === 'qs' ? 30 : 18), 12, '#ffd54a');
+    const hpm = bHpMax(o); if (hpm && (o.hp ?? hpm) < hpm) cBar(c, x - 30, y - s * 0.95, 60, (o.hp ?? hpm) / hpm, '#4fb2ff');
+    if (o.q && o.q.length) { cBar(c, x - 30, y - 100, 60, 1 - o.q[0].t / (CU[o.q[0].k].train * (1 - 0.15 * (o.lv - 1))), '#ffd54a'); cText(c, '' + o.q.length, x + 40, y - 98, 12, '#fff6df'); }
+    if (d.on === 'land' && d.inc && o.k !== 'toathi' && !nearRoad(o)) spr('construction', x + 30, y - 10, 22, false, c);
     const v = bInc(o);
     if (v && o.c >= Math.max(5, v * 8)) {
       const by = y - s * 0.85 - Math.abs(Math.sin(cT * 3 + o.i)) * 5;
@@ -161,67 +481,107 @@ function cDraw(dt) {
       spr('coin', x, by - 1, 24, false, c);
     }
   }
-  // drifting clouds
-  c.globalAlpha = 0.55; for (let n = 0; n < 4; n++) spr('cloud', ((cT * 12 + n * 460) % (CW + 300)) - 150, 60 + n * 170, 130, false, c); c.globalAlpha = 1;
+  c.globalAlpha = 0.5; for (let n = 0; n < 6; n++) { const x = ((cT * 12 + n * 640) % (CW + 300)) - 150, y = 80 + n * 300; if (inView(x, y, 200)) spr('cloud', x, y, 140, false, c); } c.globalAlpha = 1;
   for (let k = CFX.length - 1; k >= 0; k--) {
     const f = CFX[k]; f.life -= dt; if (f.t === 'txt') f.y -= 30 * dt; if (f.vy) f.y += f.vy * dt;
     if (f.life <= 0) { CFX.splice(k, 1); continue; }
+    if (f.t === 'arrow') {
+      const p = 1 - f.life / f.dur, x = f.x + (f.tx - f.x) * p, y = f.y + (f.ty - f.y) * p - Math.sin(p * Math.PI) * 26;
+      c.save(); c.translate(x, y); c.rotate(Math.atan2(f.ty - f.y, f.tx - f.x)); c.strokeStyle = '#4a2f15'; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, 0); c.lineTo(7, 0); c.stroke(); c.fillStyle = '#ddd'; c.beginPath(); c.moveTo(11, 0); c.lineTo(5, -3); c.lineTo(5, 3); c.fill(); c.restore();
+      continue;
+    }
     c.globalAlpha = Math.min(1, f.life * 2);
-    if (f.t === 'txt') { c.font = '800 18px "Baloo 2",sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#3b2412'; c.strokeText(f.txt, f.x, f.y); c.fillStyle = f.c; c.fillText(f.txt, f.x, f.y); }
-    else spr(f.img, f.x, f.y, f.s, false, c);
+    if (f.t === 'txt') cText(c, f.txt, f.x, f.y, 17, f.c); else spr(f.img, f.x, f.y, f.s, false, c);
     c.globalAlpha = 1;
   }
+  // minimap
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const [mx, my] = miniPos(cw, ch);
+  c.fillStyle = '#3b2412dd'; rr(mx - 6, my - 6, MW + 12, MH + 12, 10, c); c.fill();
+  c.drawImage(miniBase(), mx, my, MW, MH);
+  for (const u of UN) { const [a, b] = toMini(u.x, u.y); c.fillStyle = u.team > 0 ? '#4fb2ff' : '#ff5b4f'; c.fillRect(mx + a - 1, my + b - 1, 2.5, 2.5); }
+  CAMPS.forEach((C, ci) => { const [a, b] = toMini(...fortXY(ci)); c.fillStyle = CT.camps[ci].dead ? '#d7f0c4' : '#c8372d'; c.beginPath(); c.arc(mx + a, my + b, 4, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); });
+  const [va, vb] = toMini(ccx, ccy), [vc, vd] = toMini(ccx + vw, ccy + vh);
+  c.strokeStyle = '#fff6df'; c.lineWidth = 1.5; c.strokeRect(mx + va, my + vb, vc - va, vd - vb);
+  const sel = UN.filter(u => u.sel).length;
+  if (sel) cText(c, `Đã chọn ${sel} quân · bấm đất để đi, bấm giặc hoặc thành giặc để đánh · Esc bỏ chọn`, cw / 2, 22, 15, '#ffd54a');
 }
-// little cars driving around the roads
+// little cars on the roads
 function stepCars(dt) {
   const roads = CT.b.filter(b => b.k === 'duong');
-  const want = Math.min(14, Math.floor(roads.length / 3));
-  while (cars.length < want) { const r = roads[Math.floor(Math.random() * roads.length)]; const [x, y] = isoXY(r.i, r.j); cars.push({ i: r.i, j: r.j, x, y, s: r.i + r.j, dx: 1, img: ['automobile', 'racing-car', 'delivery-truck', 'motor-scooter'][cars.length % 4] }); }
+  const want = Math.min(16, Math.floor(roads.length / 3));
+  while (cars.length < want) { const r = roads[Math.floor(Math.random() * roads.length)]; const [x, y] = isoXY(r.i, r.j); cars.push({ i: r.i, j: r.j, x, y, dx: 1, img: ['automobile', 'racing-car', 'delivery-truck', 'motor-scooter'][cars.length % 4] }); }
   cars.length = Math.min(cars.length, want);
   for (const car of cars) {
-    if (!car.to) {
-      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, d]) => cAt(car.i + a, car.j + d)).filter(n => n && n.k === 'duong');
-      if (!nb.length) { car.to = null; continue; }
-      car.to = nb[Math.floor(Math.random() * nb.length)];
-    }
+    if (!car.to) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, d]) => cAt(car.i + a, car.j + d)).filter(n => n && n.k === 'duong'); if (!nb.length) continue; car.to = nb[Math.floor(Math.random() * nb.length)]; }
     const [tx, ty] = isoXY(car.to.i, car.to.j), d = Math.hypot(tx - car.x, ty - car.y);
     if (d < 2) { car.i = car.to.i; car.j = car.to.j; car.to = null; continue; }
-    car.dx = tx - car.x; car.x += (tx - car.x) / d * 40 * dt; car.y += (ty - car.y) / d * 40 * dt; car.s = (car.y - COY) / (TH / 2) + 0.2;
+    car.dx = tx - car.x; car.x += (tx - car.x) / d * 40 * dt; car.y += (ty - car.y) / d * 40 * dt;
   }
 }
 function cityUpdate(dt) {
+  if (!CT.open) return;
+  if (!warReady) { initArmies(); warReady = true; }
   cT += dt;
   cityAccrue(dt); CT.ts = Date.now();
   stepCars(dt);
-  if (AUTO.on) { cAutoT -= dt; if (cAutoT <= 0) { cAutoT = 3; collectAll(true); } }
+  warUpdate(dt);
+  if (AUTO.on) cityAuto(dt);
   cSaveT -= dt; if (cSaveT <= 0) { cSaveT = 5; saveCity(); saveGold(); }
 }
-// ---- input
+// ---- input: drag to pan, tap to build / collect / select troops / give orders
 let cdrag = null;
-ccv.addEventListener('pointerdown', e => { ccv.setPointerCapture(e.pointerId); cdrag = { sx: e.clientX, sy: e.clientY, cx: ccx, cy: ccy, moved: false }; });
+const cWorld = e => { const r = ccv.getBoundingClientRect(); return [(e.clientX - r.left) / CSC + ccx, (e.clientY - r.top) / CSC + ccy, e.clientX - r.left, e.clientY - r.top]; };
+function inMini(sx, sy) { const [mx, my] = miniPos(ccv.width / dpr, ccv.height / dpr); return sx > mx && sx < mx + MW && sy > my && sy < my + MH ? [(sx - mx) / MW * CW, (sy - my) / MH * CN * TH + COY - TH / 2] : null; }
+ccv.addEventListener('pointerdown', e => {
+  ccv.setPointerCapture(e.pointerId);
+  const [, , sx, sy] = cWorld(e), m = inMini(sx, sy);
+  if (m) { cLook(...m); cdrag = { mini: true }; return; }
+  cdrag = { sx: e.clientX, sy: e.clientY, cx: ccx, cy: ccy, moved: false };
+});
 ccv.addEventListener('pointermove', e => {
-  const r = ccv.getBoundingClientRect();
-  cHover = tileAt(e.clientX - r.left, e.clientY - r.top);
+  const [wx, wy, sx, sy] = cWorld(e);
+  const t = tileOf(wx, wy); cHover = ter(...t) ? t : null;
   if (!cdrag) return;
+  if (cdrag.mini) { const m = inMini(sx, sy); if (m) cLook(...m); return; }
   if (Math.hypot(e.clientX - cdrag.sx, e.clientY - cdrag.sy) > 8) cdrag.moved = true;
   if (cdrag.moved) cCam(cdrag.cx - (e.clientX - cdrag.sx) / CSC, cdrag.cy - (e.clientY - cdrag.sy) / CSC);
 });
-ccv.addEventListener('pointerup', e => {
-  const d = cdrag; cdrag = null; if (!d || d.moved) return;
-  const r = ccv.getBoundingClientRect(), t = tileAt(e.clientX - r.left, e.clientY - r.top); if (!t) return;
-  cityClick(...t);
-});
+ccv.addEventListener('pointerup', e => { const d = cdrag; cdrag = null; if (!d || d.mini || d.moved) return; const [wx, wy] = cWorld(e); cityClick(wx, wy); });
 ccv.addEventListener('pointerleave', () => { cHover = null; });
-ccv.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2 && !e.shiftKey) cZoomBy(e.deltaY < 0 ? 1.1 : 0.9); else cCam(ccx + e.deltaX, ccy + e.deltaY); }, { passive: false });
-function cityClick(i, j) {
+ccv.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) cCam(ccx + e.deltaY, ccy); else cZoomBy(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
+addEventListener('keydown', e => {
+  if ($('city').hidden || document.querySelector('.modal.on')) return;
+  if (e.key === 'Escape') for (const u of UN) u.sel = false;
+  if (e.key.toLowerCase() === 'a') selectAll();
+});
+function selectAll() { const m = myUnits(); const on = !m.every(u => u.sel); for (const u of m) u.sel = on; if (!m.length) toast('Chưa có quân. Xây Doanh trại rồi bấm vào để tuyển lính.'); }
+function cityClick(wx, wy) {
+  const sel = myUnits().filter(u => u.sel);
+  const hitU = UN.filter(u => Math.hypot(u.x - wx, u.y - EU[u.k].size * 0.4 - wy) < 30).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+  const fort = CAMPS.findIndex((C, ci) => { if (!fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 100 && wy > y - 180 && wy < y + 40; });
+  if (hitU && hitU.team > 0) { hitU.sel = !hitU.sel; return; }
+  if (sel.length) {
+    if (hitU && hitU.team < 0) { for (const u of sel) u.ord = { unit: hitU }; toast(`Tấn công ${EU[hitU.k].name} giặc!`); return; }
+    if (fort >= 0) { for (const u of sel) u.ord = { fort }; toast(`Toàn quân đánh ${CAMPS[fort].name}!`); return; }
+    if (!walkable(wx, wy)) { toast('Quân bộ không đi trên biển được'); return; }
+    const n = sel.length, cols = Math.ceil(Math.sqrt(n));
+    sel.forEach((u, q) => { u.ord = { move: [wx + (q % cols - cols / 2) * 34, wy + (Math.floor(q / cols) - cols / 2) * 22] }; });
+    CFX.push({ t: 'img', img: 'triangular-flag', x: wx, y: wy - 16, life: 0.8, s: 30 });
+    return;
+  }
+  if (fort >= 0) { toast(`${CAMPS[fort].name}: thành còn ${nf(CT.camps[fort].hp)} máu. Chọn quân (phím A hoặc nút "Chọn toàn quân") rồi bấm vào thành để đánh.`); return; }
+  if (hitU) { toast(`${EU[hitU.k].name} giặc. Chọn quân rồi bấm vào nó để đánh.`); return; }
+  const [i, j] = tileOf(wx, wy); if (!ter(i, j)) return;
   const b = cAt(i, j);
+  if (cMode === 'rally') { CT.rally = [wx, wy]; cMode = 'build'; cSideKey = ''; toast('Lính mới luyện xong sẽ tự ra điểm tập kết này'); return; }
   if (cMode === 'del') {
-    if (!b) return;
+    if (!b || b.k === 'toathi') return;
     const back = Math.round(CB[b.k].cost * 0.5); collectB(b, true);
     CT.b.splice(CT.b.indexOf(b), 1); addGold(back); saveCity(); saveGold(); toast(`Đã phá dỡ ${CB[b.k].name}, hoàn ${nf(back)} xu`); cSideKey = ''; return;
   }
-  if (b) { if (collectB(b)) { saveGold(); return; } if (b.k !== 'duong') openCB(b); return; }
-  if (cMode !== 'build') return;
+  if (b) { if (b.ruin) { openCB(b); return; } if (collectB(b)) { saveGold(); return; } if (b.k !== 'duong') openCB(b); return; }
+  if (!owned(i, j)) { toast(`Vùng đất này do ${CAMPS[ZONE[i][j]].name} chiếm giữ. Đánh chiếm thành đó mới xây được ở đây.`); return; }
   const d = CB[cSel];
   if (d.req && cPop() < d.req) { toast(`${d.name} cần thành phố có ${d.req} dân`); return; }
   if (!fits(cSel, i, j)) { toast(d.on === 'sea' ? `${d.name} phải xây trên biển` : d.on === 'sand' ? `${d.name} phải xây trên bãi cát` : `Chỗ này không xây ${d.name} được`); return; }
@@ -230,45 +590,71 @@ function cityClick(i, j) {
   const [x, y] = isoXY(i, j); CFX.push({ t: 'img', img: 'sparkles', x, y: y - 30, life: 0.9, s: 80 }); sfx(cSel === 'duong' ? 'pop' : 'up');
 }
 let cInfo = null;
+const upCost = b => Math.round((CB[b.k].cost || 50000) * CLV.cost[b.lv - 1]);
 function openCB(b) {
-  cInfo = b; const d = CB[b.k], uc = b.lv < 3 ? Math.round(d.cost * CLV.cost[b.lv - 1]) : null;
+  cInfo = b; const d = CB[b.k], uc = b.lv < 3 ? upCost(b) : null, hpm = bHpMax(b);
   $('cbTitle').textContent = `${d.name} · cấp ${b.lv}`;
-  $('cbRows').innerHTML = `<div class="row"><img class="ic" src="img/${d.img}.png" alt=""><span class="nm">${d.inc ? `Thu ${nf(bInc(b) * 60)} xu/phút` : 'Không thu tiền'}${d.pop ? ` · ${d.pop * b.lv} dân` : ''}${d.joy ? ` · +${d.joy * b.lv} hạnh phúc` : ''}<br><small>${d.on === 'land' && d.inc && !nearRoad(b) ? '🚧 Chưa sát đường nên chỉ thu 50%. ' : ''}${uc != null ? `Lên cấp ${b.lv + 1}: thu x${CLV.mul[b.lv]}` : 'Đã cấp tối đa'}</small></span>`
-    + (uc != null ? `<button class="btn g" id="cbUp" ${gold() < uc ? 'disabled' : ''}>Nâng cấp · ${nf(uc)}</button>` : '') + '</div>';
+  let html = '';
+  if (b.ruin) {
+    const rc = Math.round(d.cost * 0.3 + (b.k === 'toathi' ? 20000 : 0));
+    html += `<div class="row"><img class="ic" src="img/fire.png" alt=""><span class="nm">Đã bị giặc phá, không hoạt động<br><small>Sửa lại để dùng tiếp</small></span><button class="btn g" id="cbFix" ${gold() < rc ? 'disabled' : ''}>Sửa · ${nf(rc)}</button></div>`;
+  } else {
+    const info = [d.inc ? `Thu ${nf(bInc(b) * 60)} xu/phút` : '', d.pop ? `${d.pop * b.lv} dân` : '', d.joy ? `+${d.joy * b.lv} hạnh phúc` : '', hpm ? `Máu ${nf(b.hp ?? hpm)}/${nf(hpm)}` : '', d.tower ? `Bắn ${d.tower[b.lv - 1]} sát thương` : '', b.k === 'ren' ? `Quân ta +${b.lv * 20}% sức đánh` : '', d.trains ? `Lính trâu hơn ${(b.lv - 1) * 20}%, luyện nhanh hơn ${(b.lv - 1) * 15}%` : ''].filter(Boolean).join(' · ');
+    html += `<div class="row"><img class="ic" src="img/${d.img}.png" alt=""><span class="nm">${info}<br><small>${d.on === 'land' && d.inc && b.k !== 'toathi' && !nearRoad(b) ? '🚧 Chưa sát đường nên chỉ thu 50%. ' : ''}${uc != null ? `Lên cấp ${b.lv + 1}` : 'Đã cấp tối đa'}</small></span>`
+      + (uc != null ? `<button class="btn g" id="cbUp" ${gold() < uc ? 'disabled' : ''}>Nâng cấp · ${nf(uc)}</button>` : '') + '</div>';
+    if (d.trains) {
+      html += `<h3>Tuyển lính (quân số ${myUnits().length + queued()}/${armyCap()})</h3>` + d.trains.map(k => `<div class="row"><img class="ic" src="img/${EU[k].img}.png" alt=""><span class="nm">${EU[k].name}<br><small>${EU[k].desc} · luyện ${Math.round(CU[k].train * (1 - 0.15 * (b.lv - 1)))} giây · lương ${nf(CU[k].cost * UPKEEP)} xu/phút</small></span><button class="btn g" data-rec="${k}" ${gold() < CU[k].cost ? 'disabled' : ''}>${nf(CU[k].cost)} xu</button></div>`).join('');
+      if (b.q && b.q.length) html += `<p style="margin:4px 0 0">Đang luyện: ${b.q.map(x => EU[x.k].name).join(', ')}</p>`;
+    }
+  }
+  $('cbRows').innerHTML = html;
   openM('mCB');
 }
 $('cbRows').addEventListener('click', e => {
-  if (!e.target.closest('#cbUp') || !cInfo) return;
-  const b = cInfo, c = Math.round(CB[b.k].cost * CLV.cost[b.lv - 1]); if (b.lv >= 3 || gold() < c) return;
-  addGold(-c); b.lv++; saveCity(); saveGold(); sfx('up'); cSideKey = ''; openCB(b);
+  if (!cInfo) return;
+  const b = cInfo;
+  if (e.target.closest('#cbFix')) { repairB(b); openCB(b); return; }
+  const r = e.target.closest('[data-rec]'); if (r) { recruit(b, r.dataset.rec); openCB(b); return; }
+  if (!e.target.closest('#cbUp')) return;
+  const c = upCost(b); if (b.lv >= 3 || gold() < c) return;
+  addGold(-c); b.lv++; b.hp = bHpMax(b); saveCity(); saveGold(); sfx('up'); cSideKey = ''; openCB(b);
 });
 // ---- side panel and HUD
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function cHud() {
+  const mine = myUnits().length, foes = UN.length - mine;
   $('cMoney').innerHTML = `${ic('coin')} ${nf(gold())}`;
   $('cPop').innerHTML = `${ic('bust-in-silhouette')} ${nf(cPop())} dân`;
   $('cJoy').innerHTML = `😊 ${cJoy()} (+${Math.round((joyMul() - 1) * 100)}%)`;
   $('cInc').innerHTML = `${ic('money-bag')} ${nf(cInc() * 60)}/phút`;
-  $('cGar').innerHTML = garPill(4) || '';
+  $('cGar').innerHTML = `<span class="pill">🛡 ${mine}/${armyCap()} quân · <span style="color:#c8372d">⚔ ${foes} giặc</span>${CT.camps.some(c => !c.dead) ? ' · đợt đánh tới ' + mmss(Math.max(0, CT.raidT)) : ''}</span><span class="pill">${ic('castle')} ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành</span>`;
   const pend = Math.floor(CT.b.reduce((s, b) => s + (b.c || 0), 0)), pop = cPop();
-  const key = [cSel, cMode, Math.floor(gold() / 100), pop, pend > 0].join();
+  const key = [cSel, cMode, Math.floor(gold() / 500), pop, pend > 0, mine, CT.camps.filter(c => c.dead).length].join();
   if (key === cSideKey) { const cb = $('cCollect'); if (cb) cb.querySelector('.p').textContent = nf(pend); return; }
   cSideKey = key;
-  let html = `<button class="btn g" id="cCollect">${ic('coin')} Thu tiền <span class="p">${nf(pend)}</span></button>`;
+  let html = `<button class="btn g" id="cCollect">${ic('coin')} Thu tiền <span class="p">${nf(pend)}</span></button>
+    <h3>Quân đội</h3><button class="btn" data-cm="all">${ic('crossed-swords')} Chọn toàn quân <span class="p">${mine}</span></button>
+    <button class="btn s" data-cm="home">🏠 Gọi quân về thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
   for (const [cat, title] of CCAT) {
     html += `<h3>${title}</h3>` + Object.keys(CB).filter(k => CB[k].cat === cat).map(k => {
       const d = CB[k], lock = d.req && pop < d.req, on = cMode === 'build' && cSel === k;
       return `<button class="btn ${on ? 'g' : 's'}" data-cb="${k}" aria-pressed="${on}" ${lock ? 'data-locked' : ''}>${d.img ? ic(d.img) : '🛣️'} ${d.name} <span class="p">${lock ? '🔒' + d.req + ' dân' : nf(d.cost)}</span></button>`;
     }).join('');
   }
-  html += `<h3>Công cụ</h3><button class="btn ${cMode === 'del' ? '' : 's'}" data-cm="del">🧨 Phá dỡ (hoàn 50%)</button><button class="btn" data-cm="gar">${ic('shield')} Đồn trú</button>`;
+  html += `<h3>Công cụ</h3><button class="btn ${cMode === 'del' ? '' : 's'}" data-cm="del">🧨 Phá dỡ (hoàn 50%)</button>`;
   $('cSide').innerHTML = html;
 }
 $('cSide').addEventListener('click', e => {
   if (e.target.closest('#cCollect')) { collectAll(); cSideKey = ''; return; }
   const b = e.target.closest('[data-cb]');
-  if (b) { if (b.hasAttribute('data-locked')) { toast(`${CB[b.dataset.cb].name} mở khi thành phố có ${CB[b.dataset.cb].req} dân`); return; } cSel = b.dataset.cb; cMode = 'build'; cSideKey = ''; cHud(); return; }
-  const m = e.target.closest('[data-cm]');
-  if (m) { if (m.dataset.cm === 'gar') openGar(); else { cMode = cMode === 'del' ? 'build' : 'del'; cSideKey = ''; cHud(); } }
+  if (b) { if (b.hasAttribute('data-locked')) { toast(`${CB[b.dataset.cb].name} mở khi thành phố có ${CB[b.dataset.cb].req} dân`); return; } for (const u of UN) u.sel = false; cSel = b.dataset.cb; cMode = 'build'; cSideKey = ''; cHud(); return; }
+  const m = e.target.closest('[data-cm]'); if (!m) return;
+  const w = m.dataset.cm;
+  if (w === 'all') selectAll();
+  else if (w === 'home') { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); myUnits().forEach((u, q) => { u.sel = false; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); toast('Toàn quân rút về giữ thành'); }
+  else if (w === 'rally') { cMode = cMode === 'rally' ? 'build' : 'rally'; if (cMode === 'rally') toast('Bấm vào bản đồ để đặt điểm tập kết'); }
+  else cMode = cMode === 'del' ? 'build' : 'del';
+  cSideKey = ''; cHud();
 });
 $('cIn').onclick = () => cZoomBy(1.2);
 $('cOut').onclick = () => cZoomBy(0.83);
@@ -277,10 +663,30 @@ function enterCity() {
   if (S && !$('game').hidden) saveFree();
   if (freeData && !farmLive()) { newFree(freeData); S.paused = true; }
   cityCatchUp();
+  if (!warReady) { initArmies(); warReady = true; }
   $('menu').hidden = true; $('game').hidden = true; $('empire').hidden = true; $('city').hidden = false; document.body.classList.add('playing');
   if (AU.musicOn) setMusic(true);
   cSideKey = '';
-  requestAnimationFrame(() => { cfit(); const vw = ccv.width / dpr / CSC, vh = ccv.height / dpr / CSC; cCam(CW / 2 - vw / 2, CHh / 2 - vh / 2); cHud(); });
-  if (!CT.seen) { CT.seen = true; saveCity(); eMsg('Map 4: Thành phố Biển', 'Chọn công trình ở cột phải rồi bấm vào ô đất để xây. Nhà cửa sát đường mới thu đủ tiền, khách sạn và bãi tắm xây trên cát, thuyền và cảng xây trên biển. Bấm vào nhà có bong bóng xu để thu tiền. Công viên, trường học, vui chơi làm dân vui hơn và tăng thu nhập. Kéo để di chuyển, cuộn chuột để phóng to.', [['Bắt đầu xây', 'g', () => {}]]); }
+  requestAnimationFrame(() => { cfit(); const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); cLook(x, y); cHud(); });
+  if (!CT.seen) {
+    CT.seen = true; saveCity();
+    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất còn lại do 6 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, hãy xây Tháp canh và giữ quân ở nhà. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
+      [['Bắt đầu', 'g', () => {}]]);
+  }
 }
+function cityMenuSub() {
+  const can = empCanOpen();
+  $('m4Sub').textContent = CT.open ? `Đã chiếm ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành giặc · ${nf(cPop())} dân · ${nf(cInc() * 60)} xu/phút`
+    : can ? `Mở bằng ${nf(CITY_OPEN_COST)} xu · xây thành phố, luyện quân, đánh chiếm 6 đạo quân giặc` : '🔒 Phá đảo màn 10 (hoặc trang trại cấp tối đa) để mở';
+  $('m4Btn').classList.toggle('locked', !CT.open && !can);
+}
+$('m4Btn').onclick = () => {
+  if (CT.open) { enterCity(); return; }
+  if (!empCanOpen()) { eMsg('Map 4 chưa mở', 'Hãy phá đảo màn 10 trong Chơi theo màn, hoặc đưa Nông trại của tôi lên cấp tối đa, để mở Map 4.', [['Đã hiểu', 'g', () => {}]]); return; }
+  eMsg('Mở Map 4: Thành phố Biển', `Dùng ${nf(CITY_OPEN_COST)} xu (bạn đang có ${nf(gold())} xu) để mở vùng đất ven biển. Ở đó bạn xây thành phố, luyện quân và đánh chiếm 6 đạo quân giặc. Độ khó cao: lính đắt, giặc hồi quân và kéo đến đốt phá thành phố.`,
+    [['Để sau', 's', () => {}], ['Mở khóa', 'g', () => {
+      if (gold() < CITY_OPEN_COST) { toast(`Cần ${nf(CITY_OPEN_COST)} xu`); return; }
+      addGold(-CITY_OPEN_COST); saveGold(); CT.open = true; CT.ts = Date.now(); saveCity(); sfx('up'); enterCity();
+    }]]);
+};
 function cFrame(dt) { cDraw(dt); cHudT -= dt; if (cHudT <= 0) { cHudT = 0.25; cHud(); } }
