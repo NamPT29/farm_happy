@@ -1,0 +1,187 @@
+// ================= update =================
+function findGrass(a) {
+  let best = null, bd = 1e9;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) if (S.grass[r][c] >= 1) {
+    const cx = PX0 + c * CELL + CELL / 2, cy = PY0 + r * CELL + CELL / 2, d = dist(a.x, a.y, cx, cy);
+    if (d < bd) { bd = d; best = [c, r, cx, cy]; }
+  }
+  return best;
+}
+function walk(o, tx, ty, sp, dt) {
+  const d = dist(o.x, o.y, tx, ty);
+  if (d < 1) return 0;
+  o.dirR = tx > o.x;
+  const s = Math.min(sp * dt, d);
+  o.x += (tx - o.x) / d * s; o.y += (ty - o.y) / d * s;
+  return d - s;
+}
+function updateFree(dt) {
+  if (S.autoWild !== false) {
+    S.nextBear -= dt;
+    if (S.nextBear <= 0) { S.nextBear = rnd(50, 100); if (S.animals.length >= 2) S.bearQ.push(S.t); }
+  }
+  if (S.ex.cho) {
+    const dog = S.dog, b = S.bears[0];
+    if (b) { if (walk(dog, b.x - 26, b.y + 10, 120, dt) < 12) { dog.cd = (dog.cd || 0) - dt; if (dog.cd <= 0) { dog.cd = 0.9; hitBear(b); } } }
+    else walk(dog, dog.home[0], dog.home[1], 80, dt);
+  }
+  // guards: fight predators, get treated when hurt, and fetch water when the well runs low
+  while (S.gd.length < S.guard) { const hp = S.gdHp.length ? S.gdHp.shift() : GUARD_HP; S.gd.push({ x: PX1 - 40, y: PY0 + 30, dirR: false, cd: 0, hp, st: hp > 0 ? 'post' : 'ko' }); layout(); }
+  S.gd.length = Math.min(S.gd.length, S.guard);
+  const hx = HOSP.x + HOSP.w / 2, hy = HOSP.y + HOSP.h - 6;
+  let waterRun = S.gd.find(g => g.job === 'water');
+  for (const g of S.gd) {
+    g.hurt = Math.max(0, (g.hurt || 0) - dt);
+    if (g.st === 'ko') { if (S.hosp) g.st = 'toHosp'; continue; }
+    if (g.st === 'toHosp') { if (walk(g, hx, hy, 55, dt) < 6) g.st = 'hosp'; continue; }
+    if (g.st === 'hosp') {
+      g.hp = Math.min(GUARD_HP, g.hp + GUARD_HP / HOSP.heal[S.hosp - 1] * dt);
+      if (g.hp >= GUARD_HP) { g.st = 'post'; g.x = hx; g.y = hy; toast('Một bảo vệ đã khỏe lại và quay về gác!'); }
+      continue;
+    }
+    let tb = null, bd = 1e9;
+    for (const b of S.bears) { const d = dist(g.x, g.y, b.x, b.y); if (d < bd) { bd = d; tb = b; } }
+    if (tb) {
+      g.job = null;
+      if (walk(g, tb.x + (g.x < tb.x ? -30 : 30), tb.y + 6, GUARD.speed, dt) < 12) { g.cd -= dt; if (g.cd <= 0) { g.cd = GUARD.hit; hitBear(tb); } }
+      continue;
+    }
+    if (S.hosp && g.hp < 40) { g.st = 'toHosp'; continue; } // patch up between fights
+    if (g.job === 'water' || (!waterRun && S.water <= 1 && !S.wellBusy && S.coins >= WELL_COST)) {
+      g.job = 'water'; waterRun = g;
+      if (walk(g, WELL.x + WELL.r + 18, WELL.y + 20, 110, dt) < 8) {
+        if (!S.wellBusy && S.water < WATER_MAX() && S.coins >= WELL_COST) { S.coins -= WELL_COST; S.wellBusy = WELL_TIME; S.fx.push({ t: 'txt', txt: '-' + WELL_COST, x: WELL.x, y: WELL.y - 40, life: 1, c: '#c8372d' }); }
+        if (!S.wellBusy) { g.job = null; waterRun = null; }
+      }
+      continue;
+    }
+    walk(g, g.home[0], g.home[1], 70, dt);
+  }
+  S.wk.length = Math.min(S.wk.length, S.hire);
+  // helpers: each one heads for the nearest item nobody else is fetching
+  while (S.wk.length < S.hire) { S.wk.push({ x: WH.x + WH.w / 2, y: WH.y - 10, dirR: true, home: [140, PY1 - 30] }); layout(); }
+  const sp = HIRE.speed[S.hireSpd || 0];
+  for (const w of S.wk) {
+    if (w.it && !S.items.includes(w.it)) w.it = null;
+    if (!w.it) {
+      let best = null, bd = 1e9;
+      for (const it of S.items) {
+        if (S.wk.some(o => o !== w && o.it === it) || whCount() + (ITEMS[it.k].size || 1) > CAP()) continue;
+        const d = dist(w.x, w.y, it.x, it.y); if (d < bd) { bd = d; best = it; }
+      }
+      w.it = best;
+    }
+    if (w.it) { if (walk(w, w.it.x, w.it.y, sp, dt) < 6) { collect(w.it); w.it = null; } }
+    else walk(w, w.home[0], w.home[1], 60, dt);
+  }
+  S.saveT -= dt;
+  if (S.saveT <= 0) { S.saveT = 3; saveFree(); }
+}
+function update(dt) {
+  S.t += dt;
+  S.fullT = Math.max(0, S.fullT - dt);
+  if (isFree()) updateFree(dt);
+  for (const row of S.grass) for (let c = 0; c < row.length; c++) if (row[c] > 0 && row[c] < 1) row[c] = Math.min(1, row[c] + dt * 3);
+  if (S.wellBusy > 0) { S.wellBusy -= dt; if (S.wellBusy <= 0) { S.wellBusy = 0; S.water = WATER_MAX(); } }
+  if (S.truck.away > 0) {
+    S.truck.away -= dt;
+    if (S.truck.away <= 0) {
+      S.truck.away = 0; S.coins += S.truck.value; sfx('coin'); toast(`Xe đã về! +${nf(S.truck.value)} xu`);
+      S.fx.push({ t: 'txt', txt: '+' + nf(S.truck.value), x: TRUCK.x + 80, y: TRUCK.y, life: 1.6, c: '#1f7a1f' });
+      for (let i = 0; i < 6; i++) S.fx.push({ t: 'img', img: 'coin', x: TRUCK.x + 80 + rnd(-40, 40), y: TRUCK.y + rnd(0, 40), life: 0.9 + i * 0.08, s: 30, vy: -60 });
+      S.truck.value = 0; saveFree();
+    }
+  }
+  for (const id in S.bld) {
+    const st = S.bld[id], b = BUILD[id];
+    if (b.x == null) continue;
+    if (st.busy > 0) { st.busy -= dt; if (st.busy <= 0) { st.busy = 0; const n = st.n || 1; for (let i = 0; i < n; i++) dropItem(b.out, b.x + BW / 2 + (i - (n - 1) / 2) * 30, b.row === 'b' ? by(b) - 22 : BY + BH + 22); } }
+    else if (blv(st) >= BLV.max && S.wh[b.in] > 0) startBatch(id);
+  }
+  for (let i = S.animals.length - 1; i >= 0; i--) {
+    const a = S.animals[i], d = ANIMALS[a.k];
+    a.hunger -= d.decay * (chill() ? CHILL.hunger : 1) * dt;
+    if (a.hunger > 0) {
+      a.dying = 0; a.prog += dt;
+      if (a.prog >= prodTime(d)) { a.prog = 0; a.pop = 0.3; dropItem(d.prod, a.x, a.y + 14); }
+    } else {
+      a.hunger = 0; a.dying += dt;
+      if (a.dying > (chill() ? CHILL.starve : 8)) { S.animals.splice(i, 1); toast(`Một con ${d.name} đã chết đói!`); continue; }
+    }
+    if (a.pop > 0) a.pop -= dt;
+    if (a.eat > 0) { a.eat -= dt; continue; }
+    if (a.gx >= 0 && !(S.grass[a.gy][a.gx] >= 1)) a.gx = -1;
+    if (a.hunger < 0.45 && a.gx < 0) { const g = findGrass(a); if (g) { a.gx = g[0]; a.gy = g[1]; a.tx = g[2]; a.ty = g[3]; } }
+    const dd = dist(a.x, a.y, a.tx, a.ty);
+    if (dd < 3) {
+      if (a.gx >= 0) { S.grass[a.gy][a.gx] = 0; a.gx = -1; a.hunger = Math.min(1, a.hunger + 0.55); a.eat = 0.7; continue; }
+      if (a.wait > 0) a.wait -= dt;
+      else { a.tx = rnd(PX0 + 24, PX1 - 24); a.ty = rnd(PY0 + 30, PY1 - 18); a.wait = rnd(0.3, 1.8); }
+    } else walk(a, a.tx, a.ty, d.speed * (a.gx >= 0 ? 1.3 : 1), dt);
+  }
+  for (let i = S.items.length - 1; i >= 0; i--) {
+    const it = S.items[i]; it.life -= dt;
+    if (it.life <= 0) { S.items.splice(i, 1); if (ITEMS[it.k].size) toast(`${PRED[it.k].name} đã phá lồng chạy mất!`); }
+  }
+  while (S.bearQ.length && S.t >= S.bearQ[0]) {
+    S.bearQ.shift();
+    spawnPredator(isFree() && Math.random() < 0.4 ? 'sutu' : 'gau');
+  }
+  S.killCd = Math.max(0, S.killCd - dt);
+  for (let i = S.bears.length - 1; i >= 0; i--) {
+    const b = S.bears[i]; b.life -= dt; b.shake = Math.max(0, b.shake - dt);
+    // a guard on duty draws the predator into a fight; it only hunts animals when no guard can stand
+    const foe = isFree() ? S.gd.filter(g => g.st === 'post').sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0] : null;
+    if (foe) {
+      b.life = Math.max(b.life, 5);
+      if (walk(b, foe.x + (b.x < foe.x ? -30 : 30), foe.y, 60, dt) < 40) {
+        b.fight = true; b.cd -= dt;
+        if (b.cd <= 0) { b.cd = 1; foe.hp -= b.dmg; foe.hurt = 0.25; S.fx.push({ t: 'txt', txt: '-' + b.dmg, x: foe.x, y: foe.y - 30, life: 0.8, c: '#c8372d' }); if (foe.hp <= 0) knockOut(foe); }
+      }
+      continue;
+    }
+    b.fight = false;
+    if (b.life <= 0) { if (walk(b, PX1 + 100, b.y, 60, dt) < 30) S.bears.splice(i, 1); continue; }
+    if (walk(b, b.tx, b.ty, 42, dt) < 4) { b.tx = rnd(PX0 + 30, PX1 - 30); b.ty = rnd(PY0 + 30, PY1 - 30); }
+    if (S.killCd <= 0) for (let j = 0; j < S.animals.length; j++) {
+      const a = S.animals[j];
+      if (dist(a.x, a.y, b.x, b.y) < 30) { S.animals.splice(j, 1); S.killCd = 4; toast(`${PRED[b.kind || 'gau'].name} đã bắt mất một con ${ANIMALS[a.k].name}!`); break; }
+    }
+  }
+  for (let i = S.fx.length - 1; i >= 0; i--) { const f = S.fx[i]; f.life -= dt; if (f.t === 'txt') f.y -= 30 * dt; if (f.vy) f.y += f.vy * dt; if (f.life <= 0) S.fx.splice(i, 1); }
+  if (!isFree() && S.L.goals.every(g => goalVal(g) >= g.n)) win();
+}
+function win() {
+  S.done = true;
+  const t = S.t, g = S.L.gold, stars = t <= g ? 3 : t <= g * 1.6 ? 2 : 1;
+  save.stars[S.lv] = Math.max(save.stars[S.lv] || 0, stars);
+  save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length - 1, S.lv + 1));
+  writeSave();
+  $('winTitle').textContent = S.lv === LEVELS.length - 1 ? 'Bạn đã phá đảo!' : `Hoàn thành màn ${S.lv + 1}!`;
+  $('winStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('winText').textContent = `Thời gian: ${fmt(t)} · Mốc 3 sao: ${fmt(g)}`;
+  $('winNext').hidden = S.lv >= LEVELS.length - 1;
+  openM('mWin');
+}
+const fmt = t => t >= 3600 ? `${Math.floor(t / 3600)}g ${String(Math.floor(t / 60) % 60).padStart(2, '0')}p` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+// ================= hud =================
+let hudT = 0, hudKey = '';
+function updateHud() {
+  const parts = [
+    `${ic('coin')} ${nf(S.coins)}`,
+    `⏱ ${fmt(S.t)}${!isFree() && S.t <= S.L.gold ? ' ★★★' : ''}`,
+    `${ic('droplet')} ${S.water}/${WATER_MAX()}`,
+    `${ic('package')} ${whCount()}/${CAP()}`,
+    isFree() ? `<span class="goal">${ic('glowing-star')} Cấp ${S.flv}</span><span class="goal">${ic(HOUSES[S.house].img)} ${HOUSES[S.house].name}</span><span class="goal">${ic('money-bag')} Giá trị trại: ${nf(farmValue())}</span>` + (S.house ? `<span class="goal ok">Giá bán +${S.house * 10}%</span>` : '')
+      : S.L.goals.map(g => `<span class="goal ${goalVal(g) >= g.n ? 'ok' : ''}">${goalLabel(g)}</span>`).join(''),
+  ];
+  const key = parts.join('|');
+  if (key !== hudKey) {
+    hudKey = key;
+    $('hMoney').innerHTML = parts[0]; $('hTime').innerHTML = parts[1]; $('hWater').innerHTML = parts[2]; $('hStore').innerHTML = parts[3]; $('goals').innerHTML = parts[4];
+  }
+  for (const b of $('buy').querySelectorAll('[data-buy]')) b.disabled = !b.hasAttribute('data-locked') && S.coins < ANIMALS[b.dataset.buy].price;
+  const wb = $('wildBadge'); if (wb) { wb.hidden = !S.bears.length; wb.textContent = S.bears.length; }
+}
+

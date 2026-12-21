@@ -1,0 +1,255 @@
+// ================= side shop =================
+function buildShop() {
+  const lock = k => isFree() && ANIMALS[k].lv > S.flv;
+  $('buy').innerHTML = '<h3>Mua vật nuôi</h3>' + S.L.unlock.map(k => `<button class="btn g" data-buy="${k}" ${lock(k) ? 'data-locked' : ''}>${ic(ANIMALS[k].img)} ${ANIMALS[k].name} <span class="p">${lock(k) ? '🔒 Cấp ' + ANIMALS[k].lv : nf(ANIMALS[k].price)}</span></button>`).join('')
+    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` : '');
+  $('restartBtn').hidden = isFree();
+}
+$('buy').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if (o && S && !S.done) {
+    const w = o.dataset.open;
+    if (w === 'up') { renderUp(); openM('mUp'); } else if (w === 'shop') { renderShopM(); openM('mShop'); }
+    else if (w === 'lv') { renderLv(); openM('mLv'); } else if (w === 'hire') { renderHire(); openM('mHire'); }
+    else if (w === 'wild') { renderWild(); openM('mWild'); } else { renderSell(); openM('mSell'); }
+    return;
+  }
+  const b = e.target.closest('[data-buy]'); if (!b || !S || S.paused || S.done) return;
+  const a = ANIMALS[b.dataset.buy];
+  if (b.hasAttribute('data-locked')) { toast(`${a.name} mở ở trang trại cấp ${a.lv}. Bấm "Cấp trang trại" để lên cấp.`); return; }
+  if (S.coins < a.price) { toast('Không đủ tiền'); return; }
+  S.coins -= a.price; spawnAnimal(b.dataset.buy); sfx('up'); saveFree(); updateHud();
+});
+// ---- farm level, factory picking, selling animals
+const fullName = id => { const b = BUILD[id], m = maker(b.in); return `${ITEMS[b.in].name}${m ? ' (từ ' + BUILD[m].name + ')' : ''} → ${ITEMS[b.out].name}`; };
+function renderLv() {
+  const nx = S.flv + 1, c = FLV_COST[S.flv];
+  const unl = l => [...Object.keys(ANIMALS).filter(k => ANIMALS[k].lv === l).map(k => `${ic(ANIMALS[k].img)} ${ANIMALS[k].name}`),
+    ...Object.keys(BUILD).filter(k => BUILD[k].lv === l).map(k => `${ic(ITEMS[BUILD[k].out].img)} ${BUILD[k].name}`)].join(' · ');
+  let html = `<p style="margin:0">Trang trại đang ở <b>cấp ${S.flv}</b>. Lên cấp để mở thêm vật nuôi và nhà máy mới.</p>`;
+  html += c != null ? `<div class="row"><img class="ic" src="img/glowing-star.png" alt=""><span class="nm">Lên cấp ${nx}<br><small>Mở: ${unl(nx)}</small></span><button class="btn g" id="lvBuy" ${S.coins < c ? 'disabled' : ''}>${nf(c)} xu</button></div>`
+    : '<div class="row"><span class="nm">Trang trại đã đạt cấp cao nhất!</span></div>';
+  html += '<h3>Lộ trình</h3>' + FLV_COST.map((_, i) => `<div class="row"><span class="nm">${i + 1 <= S.flv ? '✅' : '🔒'} Cấp ${i + 1}<br><small>${unl(i + 1)}</small></span></div>`).join('');
+  $('lvRows').innerHTML = html;
+}
+$('lvRows').addEventListener('click', e => {
+  if (!e.target.closest('#lvBuy')) return;
+  const c = FLV_COST[S.flv]; if (c == null || S.coins < c) return;
+  S.coins -= c; S.flv++;
+  S.fx.push({ t: 'img', img: 'glowing-star', x: W / 2, y: 300, life: 1.4, s: 140 });
+  sfx('up'); toast(`Trang trại lên cấp ${S.flv}! Có vật nuôi và nhà máy mới.`);
+  buildShop(); saveFree(); updateHud(); renderLv();
+});
+let pickSlot = null;
+function openPick(key) {
+  pickSlot = key;
+  const rows = Object.keys(BUILD).sort((a, b) => BUILD[a].lv - BUILD[b].lv || BUILD[a].price - BUILD[b].price).map(id => {
+    const b = BUILD[id], built = !!S.bld[id], locked = b.lv > S.flv;
+    const right = built ? '<span class="goal ok">Đã xây</span>' : locked ? `<span class="goal">🔒 Cấp ${b.lv}</span>`
+      : `<button class="btn g" data-pick="${id}" ${S.coins < b.price ? 'disabled' : ''}>${nf(b.price)} xu</button>`;
+    return `<div class="row"><img class="ic" src="img/${ITEMS[b.out].img}.png" alt=""><span class="nm">${b.name}<br><small>${fullName(id)} · bán ${nf(price(b.out))} xu</small></span>${right}</div>`;
+  }).join('');
+  $('pickRows').innerHTML = rows; openM('mPick');
+}
+$('pickRows').addEventListener('click', e => {
+  const btn = e.target.closest('[data-pick]'); if (!btn || !pickSlot) return;
+  const id = btn.dataset.pick, b = BUILD[id];
+  if (S.bld[id] || S.coins < b.price || b.lv > S.flv || S.slot[pickSlot]) return;
+  S.coins -= b.price; S.slot[pickSlot] = id; S.bld[id] = { busy: 0, lv: 1 };
+  layout(); closeM('mPick');
+  S.fx.push({ t: 'img', img: 'sparkles', x: b.x + BW / 2, y: b.y + 50, life: 1.2, s: 110 });
+  S.fx.push({ t: 'txt', txt: '-' + nf(b.price), x: b.x + BW / 2, y: b.y + 30, life: 1.2, c: '#c8372d' });
+  sfx('up'); toast(`Đã xây ${b.name}!`); saveFree(); updateHud();
+});
+function renderHire() {
+  const n = S.hire || 0, c = HIRE.cost[n], sl = S.hireSpd || 0, sc = HIRE.speedCost[sl];
+  const g = S.guard || 0, gc = GUARD.cost[g];
+  const names = ['Đi bộ', 'Đi nhanh', 'Chạy'];
+  let html = `<h3>Người nhặt đồ</h3><p style="margin:0">Tự đi lượm sản phẩm rơi trên đất và mang vào kho. Mỗi người nhặt một món khác nhau, càng đông càng nhanh.</p>`;
+  html += `<div class="row"><img class="ic" src="img/farmer.png" alt=""><span class="nm">Đang có ${n}/${HIRE.cost.length} người<br><small>${n ? 'Tốc độ: ' + names[sl] : 'Chưa thuê ai'}</small></span>`
+    + (n ? `<button class="btn s" data-fire="wk">Cho nghỉ 1 · +${nf(HIRE.cost[n - 1] * REFUND)}</button>` : '')
+    + (c != null ? `<button class="btn g" data-hire="wk" ${S.coins < c ? 'disabled' : ''}>Thuê thêm · ${nf(c)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
+  if (n) html += `<div class="row"><img class="ic" src="img/dashing-away.png" alt=""><span class="nm">Tốc độ nhặt: ${names[sl]}<br><small>${sc != null ? 'Lên: ' + names[sl + 1] : 'Nhanh nhất rồi'}</small></span>`
+    + (sc != null ? `<button class="btn g" data-hire="spd" ${S.coins < sc ? 'disabled' : ''}>${nf(sc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
+  html += `<h3>Bảo vệ diệt gấu</h3><p style="margin:0">Khi gấu xuất hiện, bảo vệ lao tới đánh cho tới khi gấu bị nhốt vào lồng (bạn chỉ việc nhặt lồng đi bán). Không có gấu thì họ đứng gác ở góc đồng cỏ.</p>`;
+  html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Đang có ${g}/${GUARD.cost.length} bảo vệ</span>`
+    + (g ? `<button class="btn s" data-fire="gd">Cho nghỉ 1 · +${nf(GUARD.cost[g - 1] * REFUND)}</button>` : '')
+    + (gc != null ? `<button class="btn g" data-hire="gd" ${S.coins < gc ? 'disabled' : ''}>Thuê thêm · ${nf(gc)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
+  html += `<p style="margin:8px 0 0"><small>Cho nghỉ việc sẽ được hoàn lại ${REFUND * 100}% tiền thuê của người đó.</small></p>`;
+  $('hireRows').innerHTML = html;
+}
+$('hireRows').addEventListener('click', e => {
+  const h = e.target.closest('[data-hire]'), f = e.target.closest('[data-fire]');
+  if (h) {
+    const k = h.dataset.hire;
+    if (k === 'wk') { const c = HIRE.cost[S.hire || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hire = (S.hire || 0) + 1; toast(`Đã thuê người nhặt đồ thứ ${S.hire}!`); }
+    else if (k === 'spd') { const c = HIRE.speedCost[S.hireSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hireSpd = (S.hireSpd || 0) + 1; toast('Người nhặt đồ đã nhanh hơn!'); }
+    else { const c = GUARD.cost[S.guard || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.guard = (S.guard || 0) + 1; toast(`Đã thuê bảo vệ thứ ${S.guard}!`); }
+    sfx('up');
+  } else if (f) {
+    if (f.dataset.fire === 'wk' && S.hire > 0) { const r = Math.round(HIRE.cost[S.hire - 1] * REFUND); S.hire--; S.coins += r; toast(`Đã cho 1 người nhặt đồ nghỉ, nhận lại ${nf(r)} xu`); }
+    else if (f.dataset.fire === 'gd' && S.guard > 0) { const r = Math.round(GUARD.cost[S.guard - 1] * REFUND); S.guard--; S.coins += r; toast(`Đã cho 1 bảo vệ nghỉ, nhận lại ${nf(r)} xu`); }
+    else return;
+    sfx('coin');
+  } else return;
+  buildShop(); saveFree(); updateHud(); renderHire();
+});
+const healCost = g => Math.round((GUARD_HP - g.hp) * 4);
+function renderHosp() {
+  const lv = S.hosp, uc = HOSP.up[lv - 1];
+  const stName = { post: 'Đang gác', ko: 'Bị gục', toHosp: 'Đang vào viện', hosp: 'Đang nằm viện' };
+  let html = `<div class="row"><img class="ic" src="img/hospital.png" alt=""><span class="nm">Bệnh viện cấp ${lv}<br><small>Chữa khỏi hẳn trong ${HOSP.heal[lv - 1]} giây${uc != null ? ` · lên cấp ${lv + 1}: ${HOSP.heal[lv]} giây` : ''}</small></span>`
+    + (uc != null ? `<button class="btn g" id="hospUp" ${S.coins < uc ? 'disabled' : ''}>${nf(uc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
+  html += '<h3>Bảo vệ</h3>' + (S.gd.length ? S.gd.map((g, i) => `<div class="row"><img class="ic" src="img/${g.hp < GUARD_HP ? 'face-with-head-bandage' : 'police-officer'}.png" alt=""><span class="nm">Bảo vệ ${i + 1} · ${Math.round(g.hp)}/${GUARD_HP} máu<br><small>${stName[g.st]}</small></span>`
+    + (g.hp < GUARD_HP ? `<button class="btn" data-heal="${i}" ${S.coins < healCost(g) ? 'disabled' : ''}>Chữa ngay · ${nf(healCost(g))} xu</button>` : '<span class="goal ok">Khỏe</span>') + '</div>').join('')
+    : '<p>Bạn chưa thuê bảo vệ nào.</p>');
+  $('hospRows').innerHTML = html;
+}
+$('hospRows').addEventListener('click', e => {
+  if (e.target.closest('#hospUp')) { const c = HOSP.up[S.hosp - 1]; if (c == null || S.coins < c) return; S.coins -= c; S.hosp++; sfx('up'); toast(`Bệnh viện lên cấp ${S.hosp}!`); }
+  else { const b = e.target.closest('[data-heal]'); if (!b) return; const g = S.gd[+b.dataset.heal]; const c = healCost(g); if (!g || S.coins < c) return;
+    S.coins -= c; g.hp = GUARD_HP; if (g.st !== 'post') { g.st = 'post'; g.x = HOSP.x + HOSP.w / 2; g.y = HOSP.y + HOSP.h - 6; } sfx('up'); toast('Bảo vệ đã khỏe hẳn!'); }
+  saveFree(); updateHud(); renderHosp();
+});
+function renderWild() {
+  const ready = S.gd.filter(g => g.st === 'post').length;
+  const busy = S.gd.length - ready;
+  const autoOn = S.autoWild !== false;
+  const full = S.bears.length >= WILD_MAX;
+  let html = '';
+  if (!S.guard) {
+    html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Chưa có bảo vệ nào<br><small>Thuê bảo vệ để tự ra đánh thú rừng, hoặc bạn tự bấm vào thú.</small></span><button class="btn g" id="wildHire">Thuê bảo vệ</button></div>`;
+  } else {
+    html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Bảo vệ: ${ready}/${S.guard} đang gác${busy ? ` (${busy} đang nghỉ/chữa thương)` : ''}<br><small>Thú rừng trên sân: ${S.bears.length}/${WILD_MAX}</small></span></div>`;
+  }
+  html += '<h3>Thả thú rừng ngay</h3>';
+  for (const k of ['gau', 'sutu']) {
+    const P = PRED[k];
+    html += `<div class="row"><img class="ic" src="img/${P.img}.png" alt=""><span class="nm">${P.name}<br><small>${P.hp} máu · cắn ${P.dmg} máu/giây · lồng bán ${nf(price(k))} xu</small></span><button class="btn" data-spawn="${k}" ${full ? 'disabled' : ''}>Gọi 1 ${P.name.toLowerCase()}</button></div>`;
+  }
+  html += `<div class="row"><img class="ic" src="img/crossed-swords.png" alt=""><span class="nm">Đợt thú rừng (2 Gấu + 1 Sư tử)<br><small>Thả cả đợt để bảo vệ hợp sức chiến đấu</small></span><button class="btn" data-spawn="wave" ${S.bears.length + 1 > WILD_MAX ? 'disabled' : ''}>Gọi cả đợt</button></div>`;
+  html += '<h3>Tự động</h3>';
+  html += `<div class="row"><img class="ic" src="img/bear.png" alt=""><span class="nm">Thú rừng tự xuất hiện: <b>${autoOn ? 'Bật' : 'Tắt'}</b><br><small>${autoOn ? `Đợt tiếp theo sau khoảng ${Math.max(1, Math.ceil(S.nextBear))} giây (khi có từ 2 vật nuôi)` : 'Chỉ xuất hiện khi bạn tự gọi'}</small></span><button class="btn ${autoOn ? 's' : 'g'}" id="wildAuto">${autoOn ? 'Tắt tự động' : 'Bật tự động'}</button></div>`;
+  $('wildRows').innerHTML = html;
+}
+$('wildRows').addEventListener('click', e => {
+  if (!S || S.done) return;
+  if (e.target.closest('#wildHire')) { closeM('mWild'); renderHire(); openM('mHire'); return; }
+  if (e.target.closest('#wildAuto')) {
+    S.autoWild = !(S.autoWild !== false);
+    if (S.autoWild && S.nextBear <= 0) S.nextBear = rnd(50, 100);
+    toast(S.autoWild ? 'Đã bật tự động ra thú rừng' : 'Đã tắt tự động ra thú rừng');
+    saveFree(); renderWild(); return;
+  }
+  const b = e.target.closest('[data-spawn]'); if (!b) return;
+  const k = b.dataset.spawn;
+  const list = k === 'wave' ? ['gau', 'gau', 'sutu'] : [k];
+  const slots = Math.max(0, WILD_MAX - S.bears.length);
+  if (!slots) { toast(`Đã có tối đa ${WILD_MAX} thú rừng trên sân!`); return; }
+  const spawned = list.slice(0, slots);
+  spawned.forEach((kind, i) => spawnPredator(kind, i * 38, true));
+  if (S.paused) { S.paused = false; $('pauseBtn').textContent = 'Tạm dừng'; }
+  sfx('thud');
+  const label = k === 'wave' ? `Đợt ${spawned.length} thú rừng` : PRED[k].name;
+  toast(`${label} đã xông vào!` + (S.gd.some(g => g.st === 'post') ? ' Bảo vệ đang ra đánh!' : ' Bấm liên tục để nhốt chúng!'));
+  closeM('mWild'); updateHud();
+});
+const sellPrice = k => Math.round(ANIMALS[k].price * 0.6);
+function renderSell() {
+  const ks = Object.keys(ANIMALS).filter(k => animalCount(k) > 0);
+  $('sellRows').innerHTML = ks.length ? ks.map(k => `<div class="row"><img class="ic" src="img/${ANIMALS[k].img}.png" alt=""><span class="nm">${ANIMALS[k].name} · đang có ${animalCount(k)}<br><small>Bán được ${nf(sellPrice(k))} xu mỗi con</small></span><button class="btn" data-sell="${k}">Bán 1 con</button></div>`).join('')
+    : '<p>Bạn chưa có con vật nào.</p>';
+}
+$('sellRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-sell]'); if (!b) return;
+  const k = b.dataset.sell, list = S.animals.filter(a => a.k === k); if (!list.length) return;
+  const a = list.sort((p, q) => p.hunger - q.hunger)[0];
+  S.animals.splice(S.animals.indexOf(a), 1);
+  S.coins += sellPrice(k);
+  S.fx.push({ t: 'txt', txt: '+' + nf(sellPrice(k)), x: a.x, y: a.y - 20, life: 1.4, c: '#1f7a1f' });
+  S.fx.push({ t: 'img', img: 'coin', x: a.x, y: a.y, life: 0.9, s: 34, vy: -60 });
+  sfx('coin'); saveFree(); updateHud(); renderSell();
+});
+const whText = () => Object.entries(S.wh).filter(([, n]) => n > 0).map(([k, n]) => `${ic(ITEMS[k].img)} ${n}`).join(' ') || 'trống';
+function bldRow(id) {
+  const b = BUILD[id], lv = blv(S.bld[id]), max = lv >= BLV.max;
+  const now = `Cấp ${lv} · mỗi mẻ tối đa ${lv} ${ITEMS[b.in].name.toLowerCase()} → ${lv} ${ITEMS[b.out].name.toLowerCase()}${max ? ' · tự động chế biến' : ''}`;
+  const nxt = max ? '' : `<br>Lên cấp ${lv + 1}: mỗi mẻ tối đa ${lv + 1} món${lv + 1 >= BLV.max ? ', tự động chế biến khi kho có hàng' : ''}`;
+  return `<div class="row"><img class="ic" src="img/${ITEMS[b.out].img}.png" alt=""><span class="nm">${b.name}<br><small>${now}${nxt}</small></span>`
+    + (max ? '<span class="goal ok">Tối đa</span>' : `<button class="btn g" data-bup="${id}" ${S.coins < bcost(id) ? 'disabled' : ''}>${nf(bcost(id))} xu</button>`) + '</div>';
+}
+function buyBld(id) {
+  const st = S.bld[id]; if (!st || blv(st) >= BLV.max) return;
+  const c = bcost(id); if (S.coins < c) { toast(`Cần ${nf(c)} xu`); return; }
+  S.coins -= c; st.lv = blv(st) + 1;
+  const b = BUILD[id];
+  S.fx.push({ t: 'img', img: 'sparkles', x: b.x + BW / 2, y: by(b) + 50, life: 1.2, s: 110 });
+  sfx('up'); toast(`${b.name} lên cấp ${st.lv}! Mỗi mẻ làm tối đa ${st.lv} món.` + (st.lv >= BLV.max ? ' Giờ nó tự chế biến.' : ''));
+  saveFree(); updateHud();
+}
+let bldOpen = null;
+function openBld(id) { bldOpen = id; $('bldTitle').textContent = BUILD[id].name; $('bldRows').innerHTML = bldRow(id); openM('mBld'); }
+$('bldRows').addEventListener('click', e => { const b = e.target.closest('[data-bup]'); if (b) { buyBld(b.dataset.bup); $('bldRows').innerHTML = bldRow(bldOpen); } });
+function renderUp() {
+  const built = Object.keys(S.bld);
+  $('upRows').innerHTML = `<p style="margin:0 0 6px"><b>Trong kho:</b> ${whText()}</p><h3>Trang trại</h3>` + Object.entries(UPG).map(([k, u]) => {
+    const lv = S.up[k], max = lv >= u.cost.length;
+    const now = k === 'dat' ? `Trang trại: ${u.vals[lv]}` : `Hiện có: ${u.vals[lv]} ${u.unit}` + (u.time ? `, đi chợ ${u.time[lv]} giây` : '');
+    const nxt = max ? '' : k === 'dat' ? `Mở thêm đất bên phải đồng cỏ` : `Lên ${u.vals[lv + 1]} ${u.unit}` + (u.time ? `, ${u.time[lv + 1]} giây` : '');
+    return `<div class="row"><img class="ic" src="img/${u.img}.png" alt=""><span class="nm">${u.name} · cấp ${lv + 1}<br><small>${now}${max ? '' : '<br>' + nxt}</small></span>`
+      + (max ? '<span class="goal ok">Tối đa</span>' : `<button class="btn g" data-up="${k}" ${S.coins < u.cost[lv] ? 'disabled' : ''}>${nf(u.cost[lv])} xu</button>`) + '</div>';
+  }).join('') + '<h3>Nhà máy</h3>' + (built.length ? built.map(bldRow).join('') : '<p>Bạn chưa xây xưởng nào. Bấm vào lô đất trống để xây.</p>');
+  $('resetBtn').textContent = 'Xây lại nông trại từ đầu'; $('resetBtn').dataset.sure = '';
+}
+function renderShopM() {
+  const h = S.house, nx = HOUSES[h + 1];
+  let html = `<h3>Nhà ở</h3><div class="row"><img class="ic" src="img/${HOUSES[h].img}.png" alt=""><span class="nm">Đang ở: ${HOUSES[h].name}<br><small>Mỗi lần lên nhà, giá bán mọi hàng hoá tăng thêm 10%</small></span></div>`;
+  html += nx ? `<div class="row"><img class="ic" src="img/${nx.img}.png" alt=""><span class="nm">${nx.name}</span><button class="btn g" data-house ${S.coins < nx.price ? 'disabled' : ''}>${nf(nx.price)} xu</button></div>`
+    : '<div class="row"><span class="nm">Bạn đã ở nhà to nhất rồi!</span></div>';
+  html += '<h3>Phương tiện</h3>' + VEHICLES.map(v => `<div class="row"><img class="ic" src="img/${v.img}.png" alt=""><span class="nm">${v.name}</span>` + (S.veh[v.id] ? '<span class="goal ok">Đã có</span>' : `<button class="btn g" data-veh="${v.id}" ${S.coins < v.price ? 'disabled' : ''}>${nf(v.price)} xu</button>`) + '</div>').join('');
+  html += '<h3>Cho trang trại</h3>' + EXTRAS.map(v => `<div class="row"><img class="ic" src="img/${v.img}.png" alt=""><span class="nm">${v.name}<br><small>${v.desc}</small></span>` + (S.ex[v.id] ? '<span class="goal ok">Đã có</span>' : `<button class="btn g" data-ex="${v.id}" ${S.coins < v.price ? 'disabled' : ''}>${nf(v.price)} xu</button>`) + '</div>').join('');
+  $('shopRows').innerHTML = html;
+}
+function spend(n, x, y) { S.coins -= n; S.fx.push({ t: 'txt', txt: '-' + nf(n), x, y, life: 1.2, c: '#c8372d' }); S.fx.push({ t: 'img', img: 'sparkles', x, y: y + 20, life: 1, s: 80 }); saveFree(); updateHud(); }
+$('upRows').addEventListener('click', e => { const b = e.target.closest('[data-up],[data-bup]'); if (!b) return; if (b.dataset.bup) buyBld(b.dataset.bup); else buyUp(b.dataset.up); renderUp(); });
+$('shopRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-house],[data-veh],[data-ex]'); if (!b) return;
+  if (b.hasAttribute('data-house')) {
+    const nx = HOUSES[S.house + 1]; if (!nx || S.coins < nx.price) return;
+    S.house++; spend(nx.price, 300, WH.y + 20); toast(`Chúc mừng! Bạn đã có ${nx.name}`);
+  } else if (b.dataset.veh) {
+    const v = VEHICLES.find(x => x.id === b.dataset.veh); if (S.veh[v.id] || S.coins < v.price) return;
+    S.veh[v.id] = 1; spend(v.price, 520, WH.y + 40); toast(`Bạn đã mua ${v.name}`);
+  } else {
+    const v = EXTRAS.find(x => x.id === b.dataset.ex); if (S.ex[v.id] || S.coins < v.price) return;
+    S.ex[v.id] = 1; spend(v.price, W / 2, 300); toast(`Đã có ${v.name}`);
+  }
+  renderShopM();
+});
+// destructive actions need the player to retype a random 6-character code
+let confirmFn = null, confirmCode = '', confirmWasPaused = false;
+function askConfirm(title, text, fn) {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes such as O/0 or I/1
+  confirmCode = Array.from({ length: 6 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+  confirmFn = fn;
+  confirmWasPaused = S ? S.paused : true; if (S) S.paused = true;
+  $('cfTitle').textContent = title; $('cfText').textContent = text; $('cfCode').textContent = confirmCode;
+  $('cfInput').value = ''; $('cfGo').disabled = true; $('cfErr').textContent = '';
+  openM('mConfirm'); setTimeout(() => $('cfInput').focus(), 50);
+}
+const cfMatch = () => $('cfInput').value.trim().toUpperCase() === confirmCode;
+$('cfInput').addEventListener('input', () => { $('cfGo').disabled = !cfMatch(); $('cfErr').textContent = ''; });
+$('cfInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('cfGo').click(); });
+$('cfGo').onclick = () => {
+  if (!cfMatch()) { $('cfErr').textContent = 'Mã chưa đúng, hãy nhập lại cho giống mẫu.'; return; }
+  closeM('mConfirm'); const f = confirmFn; confirmFn = null; if (f) f();
+};
+$('cfCancel').onclick = () => { closeM('mConfirm'); confirmFn = null; if (S) S.paused = confirmWasPaused; };
+$('resetBtn').onclick = () => {
+  closeM('mUp');
+  askConfirm('Xây lại nông trại từ đầu?', 'Toàn bộ tiền, vật nuôi, nhà máy, nhà, xe và các nâng cấp sẽ bị xoá hết và không lấy lại được.', () => {
+    try { localStorage.removeItem(FREE_KEY); } catch (e) {}
+    freeData = null; newFree(null); S.paused = false; toast('Đã bắt đầu nông trại mới');
+  });
+};
+
