@@ -26,13 +26,14 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 
 ## Map 4: Thành phố Biển
 - Map 2 (Đế chế) và Map 3 tạm ẩn để làm lại sau. Map 4 mở bằng 20.000 xu sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa).
-- Bản đồ lớn 36x36 ô, 6 đạo quân giặc chiếm giữ 6 vùng. Đánh chiếm thành giặc thì được xây ở vùng đó.
+- Bản đồ lớn 72x72 ô (gấp đôi bản cũ, vùng cũ nằm ở góc dưới trái, save cũ tự chuyển), 12 đạo quân giặc chiếm giữ 12 vùng. Đánh chiếm thành giặc thì được xây ở vùng đó.
 - Xây Doanh trại, Trường bắn, Chuồng ngựa, Trại voi rồi bấm vào để tuyển lính (giá đắt, trả lương mỗi phút, quân số tối đa theo số dân). Tháp canh tự bắn giặc, Lò rèn tăng sức đánh.
 - Chọn quân (phím A / nút "Chọn toàn quân"), bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Esc bỏ chọn.
 - Giặc hồi quân, tự sửa thành và định kỳ kéo quân đến đốt phá nhà cửa; nhà bị phá phải sửa.
 - Mỗi nhà lính có nút Tự động xuất quân (bật/tắt riêng): tự luyện lính luân phiên, luôn giữ lại 10.000 xu.
 - Nếu nhà không có quân giữ, giặc đứng trong vòng quanh Tòa thị chính 25 giây sẽ cướp 20% xu (tối đa 300.000) và đốt Tòa thị chính.
 - Nút 🕊 Hòa bình (bảng bên phải): bật thì giặc, phiến quân rút về và không đánh nữa, ta cũng không đánh được giặc; tháp canh nghỉ. Mỗi lần đổi chế độ phải chờ 60 giây, tắt hòa bình thì 90 giây sau giặc mới kéo đến.
-- Giá lính: kiếm sĩ 1.500, giáo binh 1.800, cung thủ 2.000, kỵ binh 4.500, voi chiến 12.000 xu (lương 1%/phút).
+- Giá lính: kiếm sĩ 150, giáo binh 180, cung thủ 200, kỵ binh 450, voi chiến 1.200 xu (lương 1%/phút). Nhà quân sự cũng rẻ 10 lần (Doanh trại 3.000, Tháp canh 2.500...).
+- Giặc tự xây thị trấn quanh thành (nhà dân, siêu thị, doanh trại, trường bắn, chuồng ngựa, tháp canh), cứ 12–22 giây một nhà, hồi 1% máu mỗi 40 giây. Nhà lính giặc tăng quân thủ và tốc độ hồi quân, tháp giặc bắn quân ta, nhà dân giặc làm đợt đánh đông hơn. Chọn quân bấm vào nhà giặc để phá (có thưởng xu). Chiếm thành thì nhà dân của giặc thành của bạn.
 - Phiến quân định kỳ kéo đến các thành đã chiếm; thành không có quân ta đứng trong vòng tròn 25 giây sẽ bị chiếm lại.
 - Xu dùng chung với nông trại; khi ở Map 4 nông trại vẫn tự sản xuất.

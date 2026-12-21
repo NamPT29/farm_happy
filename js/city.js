@@ -4,7 +4,7 @@
 // build barracks and buy (expensive) troops, select them and order them to march and fight.
 // Every region you take becomes buildable. The enemy rebuilds its garrisons and keeps sending
 // raids to burn your town, so keep an army and some watchtowers at home.
-const CITY_KEY = 'nongtrai_city2', CN = 36, TW = 96, TH = 48;
+const CITY_KEY = 'nongtrai_city2', CN = 72, TW = 96, TH = 48;
 const CITY_OPEN_COST = 20000;
 // on: where it may stand; req: population needed; inc: coins/second; pop: residents; joy: happiness; hp: building health
 const CB = {
@@ -30,12 +30,12 @@ const CB = {
   dulich:   { name: 'Tàu du lịch',    img: 'passenger-ship',     cost: 120000, on: 'sea',  cat: 'bien', inc: 100, joy: 6, req: 200 },
   // military
   toathi:   { name: 'Tòa thị chính',  img: 'classical-building', cost: 0,      on: 'land', cat: 'none', hp: 4000, inc: 5, pop: 10, size: 120 },
-  linh:     { name: 'Doanh trại',     img: 'crossed-swords',     cost: 30000,  on: 'land', cat: 'qs',  hp: 1500, trains: ['kiem', 'giao'], req: 10 },
-  ban:      { name: 'Trường bắn',     img: 'bow-and-arrow',      cost: 45000,  on: 'land', cat: 'qs',  hp: 1300, trains: ['cung'], req: 20 },
-  ngua:     { name: 'Chuồng ngựa',    img: 'horse',              cost: 90000,  on: 'land', cat: 'qs',  hp: 1500, trains: ['ky'], req: 50 },
-  voi:      { name: 'Trại voi',       img: 'elephant',           cost: 180000, on: 'land', cat: 'qs',  hp: 1800, trains: ['voi'], req: 120 },
-  thap:     { name: 'Tháp canh',      img: 'shield',             cost: 25000,  on: 'land', cat: 'qs',  hp: 2000, tower: [30, 55, 90], req: 4 },
-  ren:      { name: 'Lò rèn',         img: 'hammer',             cost: 60000,  on: 'land', cat: 'qs',  hp: 1200, req: 30 },
+  linh:     { name: 'Doanh trại',     img: 'crossed-swords',     cost: 3000,  on: 'land', cat: 'qs',  hp: 1500, trains: ['kiem', 'giao'], req: 10 },
+  ban:      { name: 'Trường bắn',     img: 'bow-and-arrow',      cost: 4500,  on: 'land', cat: 'qs',  hp: 1300, trains: ['cung'], req: 20 },
+  ngua:     { name: 'Chuồng ngựa',    img: 'horse',              cost: 9000,  on: 'land', cat: 'qs',  hp: 1500, trains: ['ky'], req: 50 },
+  voi:      { name: 'Trại voi',       img: 'elephant',           cost: 18000, on: 'land', cat: 'qs',  hp: 1800, trains: ['voi'], req: 120 },
+  thap:     { name: 'Tháp canh',      img: 'shield',             cost: 2500,  on: 'land', cat: 'qs',  hp: 2000, tower: [30, 55, 90], req: 4 },
+  ren:      { name: 'Lò rèn',         img: 'hammer',             cost: 6000,  on: 'land', cat: 'qs',  hp: 1200, req: 30 },
 };
 const CCAT = [['qs', 'Quân sự'], ['ha', 'Hạ tầng'], ['o', 'Nhà ở'], ['tm', 'Dịch vụ'], ['vc', 'Vui chơi'], ['bien', 'Trên biển']];
 const CLV = { mul: [1, 1.8, 3], cost: [1.5, 3] }; // level income multiplier, upgrade cost x base price
@@ -43,30 +43,39 @@ const CAP_SEC = 120; // a building holds at most this many seconds of income
 const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * (1 + 0.5 * (b.lv - 1)));
 // troops are expensive here; upkeep is charged every minute
 const CU = {
-  kiem: { cost: 1500,  train: 6 },  giao: { cost: 1800, train: 7 }, cung: { cost: 2000, train: 8 },
-  ky:   { cost: 4500,  train: 12 }, voi:  { cost: 12000, train: 20 },
+  kiem: { cost: 150,  train: 6 },  giao: { cost: 180, train: 7 }, cung: { cost: 200, train: 8 },
+  ky:   { cost: 450,  train: 12 }, voi:  { cost: 1200, train: 20 },
 };
 const UPKEEP = 0.01, TOWER_RNG = 270, SIGHT = 230;
 // enemy armies (weakest first); c = fortress tile, m = troop strength multiplier, g = garrison
 const CAMPS = [
-  { name: 'Trại Cỏ Lau',        c: [12, 15], hp: 8000,  m: 1.25, g: { kiem: 8, giao: 2, cung: 4 },                    reward: 50000 },
-  { name: 'Đồn Đá Đỏ',          c: [21, 26], hp: 12000, m: 1.6,  g: { kiem: 10, giao: 4, cung: 7 },           reward: 85000 },
-  { name: 'Thành Gió Bấc',      c: [22, 14], hp: 17000, m: 2.0,  g: { kiem: 12, giao: 5, cung: 8, ky: 4 },    reward: 130000 },
-  { name: 'Pháo đài Núi Tuyết', c: [8, 4],   hp: 22000, m: 2.5,  g: { kiem: 13, giao: 7, cung: 10, ky: 5, voi: 2 }, reward: 190000 },
-  { name: 'Kinh thành Bóng Đêm', c: [31, 22], hp: 28000, m: 3.0, g: { kiem: 15, giao: 8, cung: 12, ky: 7, voi: 3 }, reward: 280000 },
-  { name: 'Hoàng thành Đế Vương', c: [29, 6], hp: 38000, m: 3.6, g: { kiem: 18, giao: 10, cung: 15, ky: 9, voi: 5 }, reward: 450000 },
+  { name: 'Trại Cỏ Lau',        c: [12, 51], hp: 8000,  m: 1.25, g: { kiem: 8, giao: 2, cung: 4 },                    reward: 50000 },
+  { name: 'Đồn Đá Đỏ',          c: [21, 62], hp: 12000, m: 1.6,  g: { kiem: 10, giao: 4, cung: 7 },           reward: 85000 },
+  { name: 'Thành Gió Bấc',      c: [22, 50], hp: 17000, m: 2.0,  g: { kiem: 12, giao: 5, cung: 8, ky: 4 },    reward: 130000 },
+  { name: 'Pháo đài Núi Tuyết', c: [8, 40],  hp: 22000, m: 2.5,  g: { kiem: 13, giao: 7, cung: 10, ky: 5, voi: 2 }, reward: 190000 },
+  { name: 'Kinh thành Bóng Đêm', c: [31, 58], hp: 28000, m: 3.0, g: { kiem: 15, giao: 8, cung: 12, ky: 7, voi: 3 }, reward: 280000 },
+  { name: 'Hoàng thành Đế Vương', c: [29, 42], hp: 38000, m: 3.6, g: { kiem: 18, giao: 10, cung: 15, ky: 9, voi: 5 }, reward: 450000 },
+  // the far lands (map doubled in December 2026)
+  { name: 'Trại Sông Bạc',       c: [45, 52], hp: 42000, m: 3.9, g: { kiem: 16, giao: 8, cung: 12, ky: 6, voi: 3 }, reward: 520000 },
+  { name: 'Đồn Cát Vàng',        c: [60, 60], hp: 48000, m: 4.2, g: { kiem: 17, giao: 9, cung: 13, ky: 7, voi: 3 }, reward: 600000 },
+  { name: 'Thành Rừng Thẳm',     c: [12, 20], hp: 55000, m: 4.6, g: { kiem: 18, giao: 9, cung: 14, ky: 8, voi: 4 }, reward: 700000 },
+  { name: 'Pháo đài Sấm Sét',    c: [47, 24], hp: 62000, m: 5.0, g: { kiem: 19, giao: 10, cung: 15, ky: 9, voi: 4 }, reward: 820000 },
+  { name: 'Kinh đô Lửa Đỏ',      c: [27, 7],  hp: 70000, m: 5.5, g: { kiem: 20, giao: 11, cung: 16, ky: 10, voi: 5 }, reward: 950000 },
+  { name: 'Đại Đế Thành',        c: [62, 9],  hp: 85000, m: 6.0, g: { kiem: 22, giao: 12, cung: 18, ky: 11, voi: 6 }, reward: 1200000 },
 ];
-const HOME = [7, 27];
+const OLD_CAMPS = 6; // the first six camps live in the old 36x36 corner (i < 36, j >= 36)
+const HOME = [7, 63];
 // ---- terrain and regions (fixed, seeded)
 const TER = [], ZONE = [];
 {
   let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < CN; i++) { TER.push([]); ZONE.push([]); for (let j = 0; j < CN; j++) {
-    const d = j - (31 + Math.sin(i * 0.45) * 1.6 + Math.cos(i * 0.21) * 1.2);
+    const d = j - (67 + Math.sin(i * 0.45) * 1.6 + Math.cos(i * 0.21) * 1.2);
     TER[i].push(d > 1.2 ? 'sea' : d > -1.3 ? 'sand' : 'land');
-    // nearest centre owns the tile: -1 = home, k = enemy camp k
-    let best = -1, bd = Math.hypot(i - HOME[0], j - HOME[1]) * 0.85;
-    CAMPS.forEach((c, k) => { const dd = Math.hypot(i - c.c[0], j - c.c[1]); if (dd < bd) { bd = dd; best = k; } });
+    // nearest centre owns the tile: -1 = home, k = enemy camp k. The old corner keeps its old regions.
+    const old = i < 36 && j >= 36;
+    let best = -1, bd = old ? Math.hypot(i - HOME[0], j - HOME[1]) * 0.85 : 1e9;
+    CAMPS.forEach((c, k) => { if ((k < OLD_CAMPS) !== old) return; const dd = Math.hypot(i - c.c[0], j - c.c[1]); if (dd < bd) { bd = dd; best = k; } });
     ZONE[i].push(best);
   } }
   TER.deco = []; for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) if (TER[i][j] === 'land' && r() < 0.13) TER.deco.push([i, j, r() < 0.55 ? 'deciduous-tree' : r() < 0.7 ? 'evergreen-tree' : 'rock']);
@@ -76,10 +85,18 @@ let CT = null;
 function freshCity() {
   const b = [{ k: 'toathi', i: HOME[0], j: HOME[1], lv: 1, c: 0 }];
   for (let i = 3; i < 12; i++) b.push({ k: 'duong', i, j: HOME[1] - 2, lv: 1, c: 0 });
-  return { open: false, b, ts: 0, t: 0, units: [], camps: CAMPS.map(c => ({ hp: c.hp, dead: false })), raidT: 300, upT: 60 };
+  return { v: 2, open: false, b, ts: 0, t: 0, units: [], camps: CAMPS.map(c => ({ hp: c.hp, dead: false })), raidT: 300, upT: 60 };
 }
 try { const c = JSON.parse(localStorage.getItem(CITY_KEY) || 'null'); if (c && Array.isArray(c.b)) CT = c; } catch (e) {}
 if (!CT) CT = freshCity();
+// saves from the 36x36 map: the old land is now the bottom-left corner of the bigger map
+if (!CT.v) {
+  CT.v = 2;
+  for (const b of CT.b) b.j += 36;
+  for (const u of CT.units || []) u.y += 36 * TH / 2;
+  if (CT.rally) CT.rally[1] += 36 * TH / 2;
+}
+while (CT.camps.length < CAMPS.length) CT.camps.push({ hp: CAMPS[CT.camps.length].hp, dead: false });
 const saveCity = () => {
   CT.ts = Date.now();
   if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp) }));
@@ -132,6 +149,7 @@ function spawnGarrison(ci, k) {
 }
 function initArmies() {
   UN = [];
+  seedEnemyTowns();
   for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); UN.push(n); }
   CAMPS.forEach((C, ci) => { if (CT.camps[ci].dead) return; for (const [k, n] of Object.entries(C.g)) for (let q = 0; q < n; q++) spawnGarrison(ci, k); });
 }
@@ -188,9 +206,12 @@ function takeCamp(ci) {
   st.hp = 0; st.dead = true;
   UN = UN.filter(u => !(u.team < 0 && u.camp === ci && !u.raid && u.rebel == null));
   for (const u of UN) if (u.ord && u.ord.fort === ci) u.ord = null;
+  const mine = ebOf(ci).filter(b => !ebMil(b));
+  for (const b of mine) if (!cAt(b.i, b.j)) CT.b.push({ k: b.k, i: b.i, j: b.j, lv: 1, c: 0 });
+  CT.eb = (CT.eb || []).filter(b => b.ci !== ci);
   addGold(C.reward); saveGold(); sfx('up'); CBG = null; MINI = null; saveCity(); cSideKey = '';
   const left = CT.camps.filter(c => !c.dead).length;
-  eMsg(left ? `Đã chiếm ${C.name}!` : 'Bạn đã thống nhất cả vùng đất!', `Thưởng ${nf(C.reward)} xu. Vùng đất quanh ${C.name} giờ là của bạn, có thể xây nhà cửa ở đó.` + (left ? ` Còn ${left} đạo quân giặc, chúng sẽ kéo quân đến trả thù.` : ''), [['Tiếp tục', 'g', () => {}]]);
+  eMsg(left ? `Đã chiếm ${C.name}!` : 'Bạn đã thống nhất cả vùng đất!', `Thưởng ${nf(C.reward)} xu${mine.length ? `, nhận thêm ${mine.length} nhà của giặc` : ''}. Vùng đất quanh ${C.name} giờ là của bạn, có thể xây nhà cửa ở đó.` + (left ? ` Còn ${left} đạo quân giặc, chúng sẽ kéo quân đến trả thù.` : ''), [['Tiếp tục', 'g', () => {}]]);
 }
 function nearestFoe(u, range) {
   if (peace()) return null;
@@ -218,7 +239,16 @@ function stepUnit(u, dt) {
   const d = EU[u.k], rng = d.rng * 1.4 + 18;
   u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, (u.lunge || 0) - dt);
   // attack order on a fortress: fight the defenders on the way, then hit the walls
-  if (peace() && u.ord && (u.ord.fort != null || u.ord.unit)) u.ord = null;
+  if (peace() && u.ord && (u.ord.fort != null || u.ord.unit || u.ord.eb)) u.ord = null;
+  if (u.team > 0 && u.ord && u.ord.eb) {
+    const b = u.ord.eb;
+    if (!CT.eb.includes(b)) { u.ord = null; return; }
+    const near = nearestFoe(u, rng + 40);
+    if (near) return strike(u, dt, () => hitUnit(u, near, dmgVs(u, near)));
+    const [bx, by] = isoXY(b.i, b.j);
+    if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, b, u.atk * (d.vsB || 1)));
+    stepTo(u, bx + (u.seed - 3) * 8, by + 20, dt); return;
+  }
   if (u.team > 0 && u.ord && u.ord.fort != null) {
     if (!fortAlive(u.ord.fort)) { u.ord = null; return; }
     const near = nearestFoe(u, SIGHT);
@@ -239,7 +269,9 @@ function stepUnit(u, dt) {
     return;
   }
   const sight = u.team > 0 ? SIGHT : u.raid || u.rebel != null ? 320 : 260;
-  const foe = nearestFoe(u, sight);
+  // idle units look around a few times a second instead of every frame (the map holds hundreds of soldiers)
+  if ((u.scan = (u.scan || 0) - dt) <= 0 || !u.foe || u.foe.hp <= 0) { u.scan = rnd(0.25, 0.45); u.foe = nearestFoe(u, sight); }
+  const foe = u.foe && u.foe.hp > 0 && !peace() ? u.foe : null;
   if (u.team < 0 && !u.raid && u.rebel == null && foe) {
     // garrisons do not chase too far from their fortress
     const [fx, fy] = fortXY(u.camp);
@@ -271,6 +303,56 @@ function towers(dt) {
     CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
   }
 }
+// ---- enemy towns: every living camp keeps building houses, barracks and towers around its fortress
+const EB_TYPES = ['nha', 'nha', 'daynha', 'cho', 'bietthu', 'truong', 'linh', 'ban', 'thap', 'ngua'];
+const eAt = (i, j) => (CT.eb || []).find(b => b.i === i && b.j === j);
+const ebMil = b => CB[b.k].cat === 'qs';
+const ebOf = ci => (CT.eb || []).filter(b => b.ci === ci);
+const ebCap = ci => 6 + ci;
+function ebHpMax(b) { return Math.round((CB[b.k].hp || 500) * (1 + b.ci * 0.15)); }
+function enemyBuild(ci) {
+  if (!fortAlive(ci) || ebOf(ci).length >= ebCap(ci)) return false;
+  const [fi, fj] = CAMPS[ci].c;
+  for (let n = 0; n < 40; n++) {
+    const a = rnd(0, 6.28), r = rnd(2.2, 7), i = Math.round(fi + Math.cos(a) * r), j = Math.round(fj + Math.sin(a) * r);
+    if (ter(i, j) !== 'land' || ZONE[i][j] !== ci || cAt(i, j) || eAt(i, j) || (Math.abs(i - fi) < 2 && Math.abs(j - fj) < 2)) continue;
+    let k = EB_TYPES[Math.floor(Math.random() * EB_TYPES.length)];
+    if (k === 'ngua' && ci < 2) k = 'linh';
+    const b = { k, i, j, ci, lv: 1 }; b.hp = ebHpMax(b);
+    (CT.eb = CT.eb || []).push(b);
+    return b;
+  }
+  return false;
+}
+function seedEnemyTowns() {
+  if (CT.eb) return;
+  CT.eb = [];
+  CAMPS.forEach((C, ci) => { for (let q = 0; q < 3 + Math.floor(ci / 2); q++) enemyBuild(ci); });
+}
+function hitEB(u, b, dmg) {
+  b.hp -= dmg; b.hurt = 0.15;
+  if (b.hp > 0) return;
+  CT.eb = CT.eb.filter(o => o !== b);
+  const g = Math.max(1500, Math.round(CB[b.k].cost * 0.25));
+  addGold(g); saveGold(); sfx('hit');
+  const [x, y] = isoXY(b.i, b.j);
+  CFX.push({ t: 'img', img: 'fire', x, y: y - 30, life: 1, s: 50, vy: -20 }, { t: 'txt', txt: '+' + nf(g), x, y: y - 70, life: 1.2, c: '#ffd54a' });
+  for (const o of UN) if (o.ord && o.ord.eb === b) o.ord = null;
+  saveCity();
+}
+function enemyTowers(dt) {
+  if (peace()) return;
+  for (const b of CT.eb || []) {
+    if (b.k !== 'thap') continue;
+    b.cd = (b.cd || 0) - dt; if (b.cd > 0) continue;
+    const [x, y] = isoXY(b.i, b.j);
+    let best = null, bd = TOWER_RNG;
+    for (const u of UN) { if (u.team < 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
+    if (!best) continue;
+    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m; best.hurt = 0.18;
+    CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
+  }
+}
 // rebels march on a fortress you took; if nobody of yours guards it they take the region back
 const CAPTURE_SEC = 25, GUARD_R = 260;
 // peace mode: nobody attacks anybody; raids and rebels stop, the city just grows
@@ -283,7 +365,7 @@ function setPeace(on) {
   if (on) {
     // raiders and rebels go home, your troops stand down
     UN = UN.filter(u => !(u.team < 0 && (u.raid || u.rebel != null)));
-    for (const u of UN) if (u.ord && (u.ord.fort != null || u.ord.unit)) u.ord = null;
+    for (const u of UN) if (u.ord && (u.ord.fort != null || u.ord.unit || u.ord.eb)) u.ord = null;
     CT.camps.forEach(c => c.cap = 0); CT.homeCap = 0;
     toast('🕊 Đã làm hòa: giặc không đánh ta, ta cũng không đánh giặc');
   } else {
@@ -350,7 +432,7 @@ function launchRaid() {
   if (!live.length) return;
   // the nearest living camps raid most often; later in the game the raids get bigger
   const ci = live[Math.random() < 0.6 ? 0 : Math.floor(Math.random() * live.length)], C = CAMPS[ci];
-  const n = Math.min(40, 5 + ci * 3 + Math.floor(CT.t / 100));
+  const n = Math.min(40, 5 + ci * 3 + Math.floor(CT.t / 100) + ebOf(ci).filter(b => !ebMil(b)).length);
   const types = Object.keys(C.g), [fx, fy] = fortXY(ci);
   for (let q = 0; q < n; q++) {
     const k = types[Math.floor(Math.random() * types.length)], x = fx + rnd(-60, 60), y = fy + rnd(10, 60), ok = walkable(x, y);
@@ -375,11 +457,16 @@ function warUpdate(dt) {
     CT.regenT = 20;
     CAMPS.forEach((C, ci) => {
       if (!fortAlive(ci)) return;
-      const have = UN.filter(u => u.team < 0 && u.camp === ci && !u.raid).length, want = Object.values(C.g).reduce((s, n) => s + n, 0);
-      if (have < want) { const ks = Object.keys(C.g); spawnGarrison(ci, ks[Math.floor(Math.random() * ks.length)]); }
+      const have = UN.filter(u => u.team < 0 && u.camp === ci && !u.raid).length, mil = ebOf(ci).filter(ebMil).length, want = Object.values(C.g).reduce((s, n) => s + n, 0) + mil * 2;
+      const ks = Object.keys(C.g); for (let q = 0; q < 1 + Math.floor(mil / 2) && have + q < want; q++) spawnGarrison(ci, ks[Math.floor(Math.random() * ks.length)]);
       CT.camps[ci].hp = Math.min(C.hp, CT.camps[ci].hp + C.hp * 0.01);
     });
   }
+  // enemy buildings heal 1% every 40 seconds
+  CT.ebHealT = (CT.ebHealT ?? 40) - dt;
+  if (CT.ebHealT <= 0) { CT.ebHealT = 40; for (const b of CT.eb || []) { const m = ebHpMax(b); b.hp = Math.min(m, b.hp + m * 0.01); } }
+  CT.ebT = (CT.ebT ?? 20) - dt;
+  if (CT.ebT <= 0) { CT.ebT = rnd(12, 22); const live = CAMPS.map((_, i) => i).filter(i => fortAlive(i) && ebOf(i).length < ebCap(i)); if (live.length) enemyBuild(live[Math.floor(Math.random() * live.length)]); }
   CT.arT = (CT.arT || 1) - dt; if (CT.arT <= 0) { CT.arT = 1; autoRecruit(); }
   CT.peaceCd = Math.max(0, (CT.peaceCd || 0) - dt);
   if (!peace() && CT.camps.some(c => c.dead)) {
@@ -403,12 +490,12 @@ function warUpdate(dt) {
     }
   }
   for (const u of UN) if (u.hp > 0) stepUnit(u, dt);
-  towers(dt);
+  towers(dt); enemyTowers(dt);
   for (let k = UN.length - 1; k >= 0; k--) {
     const u = UN[k]; if (u.hp > 0) continue;
     UN.splice(k, 1);
     CFX.push({ t: 'img', img: 'skull', x: u.x, y: u.y - 20, life: 0.7, s: 30, vy: -30 });
-    if (u.team < 0) { const g = Math.round(CU[u.k].cost * 0.3 * CAMPS[u.camp].m); addGold(g); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
+    if (u.team < 0) { const g = Math.round(CU[u.k].cost * 3 * CAMPS[u.camp].m); addGold(g); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
     else cSideKey = '';
   }
 }
@@ -445,18 +532,25 @@ new ResizeObserver(cfit).observe($('cStage'));
 const cVW = () => ccv.width / dpr / CSC, cVH = () => ccv.height / dpr / CSC;
 function cCam(x, y) { ccx = Math.max(-200, Math.min(x, CW - cVW() + 200)); ccy = Math.max(-100, Math.min(y, CHh - cVH() + 100)); }
 function cLook(x, y) { cCam(x - cVW() / 2, y - cVH() / 2); }
-function cZoomBy(f) { const cx = ccx + cVW() / 2, cy = ccy + cVH() / 2; cZoom = Math.max(0.35, Math.min(2, cZoom * f)); cfit(); cLook(cx, cy); }
+function cZoomBy(f) { const cx = ccx + cVW() / 2, cy = ccy + cVH() / 2; cZoom = Math.max(0.22, Math.min(2, cZoom * f)); cfit(); cLook(cx, cy); }
 function diamond(c, x, y, w = TW, h = TH) { c.beginPath(); c.moveTo(x, y - h / 2); c.lineTo(x + w / 2, y); c.lineTo(x, y + h / 2); c.lineTo(x - w / 2, y); c.closePath(); }
 // cached ground: land blocks with side faces, beach, sea; enemy land is darker, with a red border
 let CBG = null;
-function cGround() {
-  if (CBG && CBG.ok === (imgsLeft === 0)) return CBG;
-  const c = document.createElement('canvas'); c.width = CW; c.height = CHh; c.ok = imgsLeft === 0;
-  const g = c.getContext('2d');
-  let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let s = 0; s < CN * 2 - 1; s++) for (let i = 0; i < CN; i++) {
-    const j = s - i; if (j < 0 || j >= CN) continue;
-    const t = TER[i][j], [x, y] = isoXY(i, j), mine = owned(i, j);
+// the ground is drawn once into 1024px chunks, only for the parts of the map you look at
+const GCH = 1024;
+function gChunk(cx, cy) {
+  if (!CBG) CBG = { m: new Map() };
+  const key = cx + ',' + cy; let c = CBG.m.get(key);
+  if (c) { CBG.m.delete(key); CBG.m.set(key, c); return c; }
+  c = document.createElement('canvas'); c.width = GCH; c.height = GCH;
+  const g = c.getContext('2d'), x0 = cx * GCH, y0 = cy * GCH;
+  g.translate(-x0, -y0);
+  const hit = (x, y) => x + TW / 2 > x0 && x - TW / 2 < x0 + GCH && y + TH / 2 + 14 > y0 && y - TH / 2 < y0 + GCH;
+  for (let sd = 0; sd < CN * 2 - 1; sd++) for (let i = 0; i < CN; i++) {
+    const j = sd - i; if (j < 0 || j >= CN) continue;
+    const [x, y] = isoXY(i, j); if (!hit(x, y)) continue;
+    let h0 = ((i * 73856093) ^ (j * 19349663)) >>> 0 || 1; const r = () => ((h0 = (h0 * 16807) % 2147483647) / 2147483647);
+    const t = TER[i][j], mine = owned(i, j);
     if (t === 'sea') { diamond(g, x, y + 8); g.fillStyle = (i + j) % 2 ? '#3fa7d6' : '#47afdd'; g.fill(); continue; }
     const top = t === 'land' ? (mine ? ((i * 7 + j * 3) % 5 ? '#7cc653' : '#86cf5c') : ((i * 7 + j * 3) % 5 ? '#8fa65a' : '#98ad63')) : ((i + j) % 2 ? '#f2d99b' : '#efd391');
     const side1 = t === 'land' ? '#8a5a2e' : '#c9a86a', side2 = t === 'land' ? '#6b4423' : '#b0905a', h = 12;
@@ -470,22 +564,27 @@ function cGround() {
   g.strokeStyle = '#ff5b4fcc'; g.lineWidth = 3; g.setLineDash([8, 6]);
   for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) {
     if (TER[i][j] === 'sea' || !owned(i, j)) continue;
-    const [x, y] = isoXY(i, j);
-    for (const [a, b2, x0, y0, x1, y1] of [[1, 0, 0, -1, 1, 0], [0, 1, 1, 0, 0, 1], [-1, 0, 0, 1, -1, 0], [0, -1, -1, 0, 0, -1]])
-      if (ter(i + a, j + b2) && TER[i + a][j + b2] !== 'sea' && !owned(i + a, j + b2)) { g.beginPath(); g.moveTo(x + x0 * TW / 2, y + y0 * TH / 2); g.lineTo(x + x1 * TW / 2, y + y1 * TH / 2); g.stroke(); }
+    const [x, y] = isoXY(i, j); if (!hit(x, y)) continue;
+    for (const [a, b2, xa, ya, xb, yb] of [[1, 0, 0, -1, 1, 0], [0, 1, 1, 0, 0, 1], [-1, 0, 0, 1, -1, 0], [0, -1, -1, 0, 0, -1]])
+      if (ter(i + a, j + b2) && TER[i + a][j + b2] !== 'sea' && !owned(i + a, j + b2)) { g.beginPath(); g.moveTo(x + xa * TW / 2, y + ya * TH / 2); g.lineTo(x + xb * TW / 2, y + yb * TH / 2); g.stroke(); }
   }
-  g.setLineDash([]);
-  CBG = c; return c;
+  CBG.m.set(key, c);
+  while (CBG.m.size > 36) CBG.m.delete(CBG.m.keys().next().value);
+  return c;
+}
+function drawGround(c, vx, vy, vw, vh) {
+  for (let cy = Math.max(0, Math.floor(vy / GCH)); cy * GCH < Math.min(CHh, vy + vh); cy++)
+    for (let cx = Math.max(0, Math.floor(vx / GCH)); cx * GCH < Math.min(CW, vx + vw); cx++) c.drawImage(gChunk(cx, cy), cx * GCH, cy * GCH);
 }
 // minimap
-let MINI = null; const MW = 200, MH = 100;
+let MINI = null; const MW = 240, MH = 120;
 function miniBase() {
   if (MINI) return MINI;
   const c = document.createElement('canvas'); c.width = MW * 2; c.height = MH * 2; const g = c.getContext('2d'); g.scale(2, 2);
   for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) {
     const t = TER[i][j], x = (i - j) / CN * MW / 2 + MW / 2, y = (i + j + 1) / CN * MH / 2;
     g.fillStyle = t === 'sea' ? '#3fa7d6' : t === 'sand' ? '#efd391' : owned(i, j) ? '#6fbf47' : '#9b8a5a';
-    g.beginPath(); g.moveTo(x, y - 1.6); g.lineTo(x + 3, y); g.lineTo(x, y + 1.6); g.lineTo(x - 3, y); g.fill();
+    const hw = MW / CN / 2 + 0.3, hh = MH / CN / 2 + 0.2; g.beginPath(); g.moveTo(x, y - hh); g.lineTo(x + hw, y); g.lineTo(x, y + hh); g.lineTo(x - hw, y); g.fill();
   }
   MINI = c; return c;
 }
@@ -517,6 +616,18 @@ function drawUnitC(c, u) {
   c.fillStyle = u.team > 0 ? '#2f6fd6' : '#c8372d'; c.beginPath(); c.moveTo(px, py); c.lineTo(px + 11, py + 4); c.lineTo(px, py + 8); c.fill();
   if (u.hp < u.max) cBar(c, u.x - s * 0.3, u.y - s - bob, s * 0.6, u.hp / u.max, u.team > 0 ? '#4fb2ff' : '#ff5b4f', 5);
 }
+function drawEB(c, o) {
+  const d = CB[o.k], [x, y] = isoXY(o.i, o.j), s = d.cat === 'qs' ? 104 : 90, sh = o.hurt > 0 ? (Math.random() - 0.5) * 4 : 0;
+  o.hurt = Math.max(0, (o.hurt || 0) - 0.016);
+  shadow(x, y + 8, s * 0.36, s * 0.12, 0.25, c);
+  if (o.k === 'thap') { c.fillStyle = '#6e5f55'; rr(x - 18 + sh, y - 110, 36, 112, 4, c); c.fill(); c.fillStyle = '#8c7d70'; for (let n = 0; n < 3; n++) { rr(x - 21 + n * 15 + sh, y - 120, 11, 14, 2, c); c.fill(); } spr('crossed-swords', x + sh, y - 60, 30, false, c); }
+  else if (d.cat === 'qs') { c.fillStyle = '#5a3020'; diamond(c, x, y + 2, TW * 0.9, TH * 0.9); c.fill(); c.fillStyle = '#9a6a4b'; diamond(c, x, y, TW * 0.8, TH * 0.8); c.fill(); c.fillStyle = '#7a1f1a'; c.beginPath(); c.moveTo(x - 40 + sh, y - 50); c.lineTo(x + sh, y - 86); c.lineTo(x + 40 + sh, y - 50); c.fill(); c.fillStyle = '#c9a27a'; rr(x - 34 + sh, y - 50, 68, 50, 6, c); c.fill(); spr(d.img, x + sh, y - 30, 56, false, c); }
+  else spr(d.img, x + sh, y - s * 0.38, s, false, c);
+  // red banner: this belongs to the enemy
+  c.fillStyle = '#5a3a1e'; c.fillRect(x + 22, y - s * 0.85, 3, 30); c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(x + 25, y - s * 0.85); c.lineTo(x + 45, y - s * 0.85 + 7); c.lineTo(x + 25, y - s * 0.85 + 14); c.fill();
+  if (d.cat === 'qs') cText(c, d.name + ' giặc', x, y + 16, 12, '#ffb3ab');
+  const hm = ebHpMax(o); if (o.hp < hm) cBar(c, x - 30, y - s * 0.95, 60, o.hp / hm, '#ff5b4f');
+}
 function cDraw(dt) {
   const c = cctx, cw = ccv.width / dpr, ch = ccv.height / dpr, vw = cVW(), vh = cVH();
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -525,7 +636,7 @@ function cDraw(dt) {
   const inView = (x, y, m = 140) => x > ccx - m && x < ccx + vw + m && y > ccy - m && y < ccy + vh + m * 1.5;
   c.strokeStyle = '#ffffff40'; c.lineWidth = 2;
   for (let n = 0; n < 80; n++) { const wx = (n * 397) % CW, wy = (n * 233) % CHh + Math.sin(cT + n) * 4; if (!inView(wx, wy, 30)) continue; c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 12, wy - 6, wx + 24, wy); c.stroke(); }
-  c.drawImage(cGround(), 0, 0, CW, CHh);
+  drawGround(c, ccx, ccy, vw, vh);
   for (const b of CT.b) if (b.k === 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) drawRoad(c, b); }
   if (CT.rally) spr('triangular-flag', CT.rally[0], CT.rally[1] - 20, 34, false, c);
   if (cHover && cMode === 'build' && !UN.some(u => u.sel)) {
@@ -535,8 +646,9 @@ function cDraw(dt) {
   // everything standing on the ground, back to front
   const list = [];
   for (const b of CT.b) if (b.k !== 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) list.push([y, 0, b]); }
-  for (const [i, j, n] of TER.deco) if (!cAt(i, j)) { const [x, y] = isoXY(i, j); if (inView(x, y)) list.push([y - 2, 1, [x, y, n]]); }
+  for (const [i, j, n] of TER.deco) if (!cAt(i, j) && !eAt(i, j)) { const [x, y] = isoXY(i, j); if (inView(x, y)) list.push([y - 2, 1, [x, y, n]]); }
   for (const car of cars) if (inView(car.x, car.y)) list.push([car.y, 2, car]);
+  for (const b of CT.eb || []) { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) list.push([y, 5, b]); }
   for (const u of UN) if (inView(u.x, u.y)) list.push([u.y + 4, 3, u]);
   CAMPS.forEach((C, ci) => { const [x, y] = fortXY(ci); if (inView(x, y, 260)) list.push([y + 10, 4, ci]); });
   list.sort((p, q) => p[0] - q[0]);
@@ -544,6 +656,7 @@ function cDraw(dt) {
     if (t === 1) { const [x, y, n] = o; shadow(x, y + 4, 18, 6, 0.2, c); spr(n, x, y - 16, n === 'rock' ? 34 : 50, false, c); continue; }
     if (t === 2) { spr(o.img, o.x, o.y - 10, 30, o.dx < 0, c); continue; }
     if (t === 3) { drawUnitC(c, o); continue; }
+    if (t === 5) { drawEB(c, o); continue; }
     if (t === 4) {
       const ci = o, C = CAMPS[ci], st = CT.camps[ci], [x, y] = fortXY(ci);
       if (st.dead) {
@@ -667,7 +780,9 @@ function cityClick(wx, wy) {
   const fort = CAMPS.findIndex((C, ci) => { if (!fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 100 && wy > y - 180 && wy < y + 40; });
   if (hitU && hitU.team > 0) { hitU.sel = !hitU.sel; return; }
   if (sel.length) {
-    if (peace() && (fort >= 0 || (hitU && hitU.team < 0))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong bảng bên phải để đánh.'); return; }
+    if (peace() && (fort >= 0 || (hitU && hitU.team < 0) || eAt(...tileOf(wx, wy)))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong bảng bên phải để đánh.'); return; }
+    const ebT = !hitU && eAt(...tileOf(wx, wy));
+    if (ebT && !peace()) { for (const u of sel) u.ord = { eb: ebT }; toast(`Phá ${CB[ebT.k].name} của giặc!`); return; }
     if (hitU && hitU.team < 0) { for (const u of sel) u.ord = { unit: hitU }; toast(`Tấn công ${EU[hitU.k].name} giặc!`); return; }
     if (fort >= 0) { for (const u of sel) u.ord = { fort }; toast(`Toàn quân đánh ${CAMPS[fort].name}!`); return; }
     if (!walkable(wx, wy)) { toast('Quân bộ không đi trên biển được'); return; }
@@ -678,6 +793,7 @@ function cityClick(wx, wy) {
   }
   if (fort >= 0) { toast(`${CAMPS[fort].name}: thành còn ${nf(CT.camps[fort].hp)} máu. Chọn quân (phím A hoặc nút "Chọn toàn quân") rồi bấm vào thành để đánh.`); return; }
   if (hitU) { toast(`${EU[hitU.k].name} giặc. Chọn quân rồi bấm vào nó để đánh.`); return; }
+  { const eb = eAt(...tileOf(wx, wy)); if (eb) { toast(`${CB[eb.k].name} của ${CAMPS[eb.ci].name} (${nf(Math.max(0, eb.hp))} máu). Chọn quân rồi bấm vào để phá, có thưởng xu.`); return; } }
   const [i, j] = tileOf(wx, wy); if (!ter(i, j)) return;
   const b = cAt(i, j);
   if (cMode === 'rally') { CT.rally = [wx, wy]; cMode = 'build'; cSideKey = ''; toast('Lính mới luyện xong sẽ tự ra điểm tập kết này'); return; }
@@ -779,7 +895,7 @@ function enterCity() {
   requestAnimationFrame(() => { cfit(); const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); cLook(x, y); cHud(); });
   if (!CT.seen) {
     CT.seen = true; saveCity();
-    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất còn lại do 6 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm vào nhà lính để bật Tự động xuất quân. Muốn yên ổn xây thành phố thì bật 🕊 Hòa bình: giặc thôi đánh ta và ta cũng không đánh được giặc. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
+    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất rộng lớn còn lại do 12 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc cũng tự xây nhà, nhà lính, tháp canh quanh thành (cờ đỏ): nhà lính giúp chúng hồi quân nhanh, tháp bắn quân ta, nhà dân làm các đợt đánh đông hơn. Bấm quân vào nhà giặc để phá lấy xu; chiếm thành thì nhà dân của giặc thành của bạn. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm vào nhà lính để bật Tự động xuất quân. Muốn yên ổn xây thành phố thì bật 🕊 Hòa bình: giặc thôi đánh ta và ta cũng không đánh được giặc. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
       [['Bắt đầu', 'g', () => {}]]);
   }
 }
