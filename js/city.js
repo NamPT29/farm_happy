@@ -106,7 +106,7 @@ if (!CT.v) {
 while (CT.camps.length < CAMPS.length) CT.camps.push({ hp: CAMPS[CT.camps.length].hp, dead: false });
 const saveCity = () => {
   CT.ts = Date.now();
-  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), g: u.guard, id: u.id, l: u.lead, fo: u.fo }));
+  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), g: u.guard, h: u.hg, id: u.id, l: u.lead, fo: u.fo }));
   try { localStorage.setItem(CITY_KEY, JSON.stringify(CT)); } catch (e) {}
 };
 const cAt = (i, j) => CT.b.find(b => b.i === i && b.j === j);
@@ -157,7 +157,7 @@ function spawnGarrison(ci, k) {
 function initArmies() {
   UN = [];
   seedEnemyTowns();
-  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); if (u.g != null && CT.camps[u.g] && CT.camps[u.g].dead) n.guard = u.g; if (u.id) n.id = u.id; if (u.l) { n.lead = u.l; n.fo = u.fo || [rnd(-100, 100), rnd(-50, 50)]; } UN.push(n); }
+  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); if (u.g != null && CT.camps[u.g] && CT.camps[u.g].dead) n.guard = u.g; if (u.id) n.id = u.id; if (u.h) n.hg = true; if (u.l) { n.lead = u.l; n.fo = u.fo || [rnd(-100, 100), rnd(-50, 50)]; } UN.push(n); }
   CAMPS.forEach((C, ci) => { if (CT.camps[ci].dead) return; for (const [k, n] of Object.entries(C.g)) for (let q = 0; q < n; q++) spawnGarrison(ci, k); });
 }
 const fortXY = ci => isoXY(...CAMPS[ci].c);
@@ -409,7 +409,7 @@ function setPeace(on) {
   CT.peace = on; CT.peaceCd = PEACE_CD;
   if (on) {
     // raiders and rebels go home, your troops stand down
-    UN = UN.filter(u => !(u.team < 0 && (u.raid || u.rebel != null)));
+    UN = UN.filter(u => !(u.team < 0 && (u.raid || u.rebel != null))); CT.assault = null;
     for (const u of UN) if (u.ord && (u.ord.fort != null || u.ord.unit || u.ord.eb)) u.ord = null;
     CT.camps.forEach(c => c.cap = 0); CT.homeCap = 0;
     toast('🕊 Đã làm hòa: giặc không đánh ta, ta cũng không đánh giặc');
@@ -536,6 +536,54 @@ function defRing(c, b, col) {
   for (let n = 0; n <= 48; n++) { const t = n / 48 * Math.PI * 2, [x, y] = isoXY(b.i + Math.cos(t) * DEF_R, b.j + Math.sin(t) * DEF_R); n ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([12, 8]); c.stroke(); c.setLineDash([]);
 }
+// ---- "tổng tiến quân": every free soldier marches on one enemy fortress, and keeps doing so
+// (new recruits included) until it falls. Optionally 20 stay home around the Nhà thủ.
+const HOME_KEEP = 20;
+const homeDef = () => { const [hx, hy] = isoXY(...HOME); return CT.b.filter(b => b.k === 'nhathu' && !b.ruin).sort((a, b) => Math.hypot(...isoXY(a.i, a.j).map((v, q) => v - [hx, hy][q])) - Math.hypot(...isoXY(b.i, b.j).map((v, q) => v - [hx, hy][q])))[0]; };
+const homeGuards = () => UN.filter(u => u.team > 0 && u.hp > 0 && u.hg);
+function startAssault(ci, keep) {
+  if (peace()) { toast('🕊 Đang hòa bình, tắt Hòa bình rồi mới tổng tiến quân được'); return; }
+  if (keep && !homeDef()) { toast('Chưa có Nhà thủ. Xây Nhà thủ trước để giữ 20 lính ở nhà.'); return; }
+  CT.assault = { ci, keep: keep ? HOME_KEEP : 0 };
+  if (!keep) for (const u of UN) u.hg = false;
+  CT.asT = 0; assaultTick(true); saveCity(); cSideKey = '';
+  toast(keep ? `⚔️ Giữ ${HOME_KEEP} lính ở Nhà thủ, còn lại tổng tiến quân vào ${CAMPS[ci].name}!` : `⚔️ Tổng tiến quân vào ${CAMPS[ci].name}!`);
+}
+function stopAssault(msg) { if (!CT.assault) return; CT.assault = null; saveCity(); cSideKey = ''; if (msg) toast(msg); }
+function assaultTick(now) {
+  const A = CT.assault; if (!A) return;
+  if (peace()) { stopAssault(); return; }
+  if (!fortAlive(A.ci)) { stopAssault(`🏳️ Đã hạ ${CAMPS[A.ci].name}, dừng tổng tiến quân`); return; }
+  // free = not guarding a taken fort, not following a general (the general himself goes)
+  const free = UN.filter(u => u.team > 0 && u.hp > 0 && u.guard == null && !u.lead);
+  if (A.keep) {
+    const d = homeDef(); if (!d) { A.keep = 0; return; }
+    const [dx, dy] = isoXY(d.i, d.j);
+    let g = homeGuards();
+    if (g.length < A.keep) {
+      const cand = free.filter(u => !u.hg && u.k !== 'tuong' && !(u.ord && u.ord.fort === A.ci && Math.hypot(...fortXY(A.ci).map((v, q) => v - [u.x, u.y][q])) < 600)).sort((a, b) => Math.hypot(a.x - dx, a.y - dy) - Math.hypot(b.x - dx, b.y - dy));
+      for (const u of cand.slice(0, A.keep - g.length)) { const a = rnd(0, 6.28), r = rnd(60, 200); u.hg = true; u.ord = { move: [dx + Math.cos(a) * r, dy + 40 + Math.sin(a) * r * 0.55] }; }
+    } else if (g.length > A.keep) for (const u of g.slice(A.keep)) u.hg = false;
+  }
+  for (const u of free) if (!u.hg && (!u.ord || u.ord.move) && !(u.ord && u.ord.fort === A.ci)) { if (u.ord && u.ord.move && !now) continue; u.ord = { fort: A.ci }; u.sel = false; }
+}
+function openFort(ci) {
+  cInfo = { fort: ci };
+  const C = CAMPS[ci], st = CT.camps[ci], A = CT.assault, free = UN.filter(u => u.team > 0 && u.guard == null && !u.lead).length;
+  $('cbTitle').textContent = C.name;
+  const mil = ebOf(ci).filter(ebMil).length;
+  let html = `<div class="row"><img class="ic" src="img/japanese-castle.png" alt=""><span class="nm">Thành còn ${nf(st.hp)}/${nf(C.hp)} máu · khoảng ${UN.filter(u => u.team < 0 && u.camp === ci && !u.raid).length} quân giữ · ${ebOf(ci).length} nhà (${mil} nhà lính)<br><small>Hạ thành thưởng ${nf(C.reward)} xu và được xây ở vùng này.</small></span></div>`;
+  if (A && A.ci === ci) html += `<div class="row"><span class="nm">⚔️ Đang tổng tiến quân vào thành này${A.keep ? `, giữ ${A.keep} lính ở Nhà thủ (${homeGuards().length}/${A.keep})` : ''}</span><button class="btn s" id="asStop">Dừng</button></div>`;
+  html += `<div class="row"><span class="nm">⚔️ Tổng tiến quân<br><small>Toàn bộ ${free} quân rảnh (trừ quân giữ thành và quân theo tướng, tướng thì đi cùng cả đạo) kéo vào đánh, lính mới luyện xong cũng tự ra đánh liên tục cho tới khi hạ thành.</small></span><button class="btn" id="asAll">Tổng tiến quân</button></div>`;
+  html += `<div class="row"><span class="nm">🛡 Giữ ${HOME_KEEP} lính ở Nhà thủ, còn lại tấn công<br><small>${homeDef() ? `${HOME_KEEP} lính đứng quanh Nhà thủ gần Tòa thị chính nhất, thiếu thì lính mới bổ sung trước, phần còn lại liên tục ra đánh.` : 'Cần xây Nhà thủ trước.'}</small></span><button class="btn g" id="asKeep" ${homeDef() ? '' : 'disabled'}>Giữ ${HOME_KEEP} + tấn công</button></div>`;
+  $('cbRows').innerHTML = html;
+  openM('mCB');
+}
+function fortClick(e, ci) {
+  if (e.target.closest('#asAll')) { startAssault(ci, false); closeM('mCB'); return; }
+  if (e.target.closest('#asKeep')) { startAssault(ci, true); closeM('mCB'); return; }
+  if (e.target.closest('#asStop')) { stopAssault('Đã dừng tổng tiến quân'); openFort(ci); }
+}
 function rebelCapture(dt) {
   CAMPS.forEach((C, ci) => {
     const st = CT.camps[ci];
@@ -614,6 +662,7 @@ function warUpdate(dt) {
   if (CT.ebHealT <= 0) { CT.ebHealT = 40; for (const b of CT.eb || []) { const m = ebHpMax(b); b.hp = Math.min(m, b.hp + m * 0.01); } }
   CT.ebT = (CT.ebT ?? 20) - dt;
   if (CT.ebT <= 0) { CT.ebT = rnd(12, 22); const live = CAMPS.map((_, i) => i).filter(i => fortAlive(i) && ebOf(i).length < ebCap(i)); if (live.length) enemyBuild(live[Math.floor(Math.random() * live.length)]); }
+  CT.asT = (CT.asT || 0) - dt; if (CT.asT <= 0) { CT.asT = 1; assaultTick(); }
   CT.arT = (CT.arT || 1) - dt; if (CT.arT <= 0) { CT.arT = 1; autoRecruit(); }
   CT.peaceCd = Math.max(0, (CT.peaceCd || 0) - dt);
   if (!peace() && CT.camps.some(c => c.dead)) {
@@ -988,7 +1037,7 @@ function cityClick(wx, wy) {
   const taken = CAMPS.findIndex((C, ci) => { if (fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 55 && wy > y - 95 && wy < y + 20; });
   if (sel.length && taken >= 0 && !(hitU && hitU.team < 0)) { sendGuards(taken, sel); toast(`${sel.length} quân tới giữ ${CAMPS[taken].name}`); return; }
   if (sel.length) {
-    for (const u of sel) { u.guard = undefined; u.lead = undefined; }
+    for (const u of sel) { u.guard = undefined; u.lead = undefined; u.hg = false; }
     if (peace() && (fort >= 0 || (hitU && hitU.team < 0) || eAt(...tileOf(wx, wy)))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong bảng bên phải để đánh.'); return; }
     const ebT = !hitU && eAt(...tileOf(wx, wy));
     if (ebT && !peace()) { for (const u of sel) u.ord = { eb: ebT }; toast(`Phá ${CB[ebT.k].name} của giặc!`); return; }
@@ -1001,9 +1050,9 @@ function cityClick(wx, wy) {
     return;
   }
   if (taken >= 0) { openTru(taken); return; }
-  if (fort >= 0) { toast(`${CAMPS[fort].name}: thành còn ${nf(CT.camps[fort].hp)} máu. Chọn quân (phím A hoặc nút "Chọn toàn quân") rồi bấm vào thành để đánh.`); return; }
+  if (fort >= 0) { openFort(fort); return; }
   if (hitU) { toast(`${EU[hitU.k].name} giặc. Chọn quân rồi bấm vào nó để đánh.`); return; }
-  { const eb = eAt(...tileOf(wx, wy)); if (eb) { toast(`${CB[eb.k].name} của ${CAMPS[eb.ci].name} (${nf(Math.max(0, eb.hp))} máu). Chọn quân rồi bấm vào để phá, có thưởng xu.`); return; } }
+  { const eb = eAt(...tileOf(wx, wy)); if (eb) { toast(`${CB[eb.k].name} của ${CAMPS[eb.ci].name} (${nf(Math.max(0, eb.hp))} máu). Chọn quân rồi bấm vào để phá, có thưởng xu.`); openFort(eb.ci); return; } }
   const [i, j] = tileOf(wx, wy); if (!ter(i, j)) return;
   const b = cAt(i, j);
   if (cMode === 'rally') { CT.rally = [wx, wy]; cMode = 'build'; cSideKey = ''; toast('Lính mới luyện xong sẽ tự ra điểm tập kết này'); return; }
@@ -1049,6 +1098,7 @@ function openCB(b) {
 $('cbRows').addEventListener('click', e => {
   if (!cInfo) return;
   if (cInfo.tru != null) { truClick(e, cInfo.tru); return; }
+  if (cInfo.fort != null) { fortClick(e, cInfo.fort); return; }
   const b = cInfo;
   if (e.target.closest('#cbFix')) { repairB(b); openCB(b); return; }
   if (e.target.closest('#cbAuto')) { b.auto = !b.auto; saveCity(); toast(b.auto ? `${CB[b.k].name}: bật tự động xuất quân` : `${CB[b.k].name}: tắt tự động xuất quân`); openCB(b); return; }
@@ -1068,12 +1118,12 @@ function cHud() {
   $('cInc').innerHTML = `${ic('money-bag')} ${nf(cInc() * 60)}/phút`;
   $('cGar').innerHTML = `<span class="pill">🛡 ${mine}/${armyCap()} quân · <span style="color:#c8372d">⚔ ${foes} giặc</span>${peace() ? ' · 🕊 đang hòa bình' : ''}${!peace() && CT.camps.some(c => !c.dead) ? ' · giặc đánh nhà sau ' + mmss(Math.max(0, CT.raidT)) : ''}${!peace() && CT.camps.some(c => c.dead) ? ' · phiến quân sau ' + mmss(Math.max(0, CT.rebT ?? 200)) : ''}</span><span class="pill">${ic('castle')} ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành</span>`;
   const pend = Math.floor(CT.b.reduce((s, b) => s + (b.c || 0), 0)), pop = cPop();
-  const key = [peace(), generals().length, cSel, cMode, Math.floor(gold() / 500), pop, pend > 0, mine, CT.camps.filter(c => c.dead).length].join();
+  const key = [peace(), CT.assault ? CT.assault.ci : -1, generals().length, cSel, cMode, Math.floor(gold() / 500), pop, pend > 0, mine, CT.camps.filter(c => c.dead).length].join();
   if (key === cSideKey) { const cb = $('cCollect'); if (cb) cb.querySelector('.p').textContent = nf(pend); return; }
   cSideKey = key;
   let html = `<button class="btn g" id="cCollect">${ic('coin')} Thu tiền <span class="p">${nf(pend)}</span></button>
     <h3>Quân đội</h3><button class="btn" data-cm="all">${ic('crossed-swords')} Chọn toàn quân <span class="p">${mine}</span></button>
-    ${generals().length ? `<button class="btn" data-cm="gen">${ic('prince')} Chọn tướng <span class="p">${generals().length}</span></button>` : ''}<button class="btn ${peace() ? 'g' : 's'}" data-cm="peace">🕊 Hòa bình: ${peace() ? 'BẬT' : 'TẮT'}</button><button class="btn s" data-cm="home">🏠 Gọi quân về thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
+    ${CT.assault ? `<button class="btn" data-cm="asStop">⚔️ Dừng tiến quân: ${CAMPS[CT.assault.ci].name}</button>` : ''}${generals().length ? `<button class="btn" data-cm="gen">${ic('prince')} Chọn tướng <span class="p">${generals().length}</span></button>` : ''}<button class="btn ${peace() ? 'g' : 's'}" data-cm="peace">🕊 Hòa bình: ${peace() ? 'BẬT' : 'TẮT'}</button><button class="btn s" data-cm="home">🏠 Gọi quân về thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
   for (const [cat, title] of CCAT) {
     html += `<h3>${title}</h3>` + Object.keys(CB).filter(k => CB[k].cat === cat).map(k => {
       const d = CB[k], lock = d.req && pop < d.req, on = cMode === 'build' && cSel === k;
@@ -1090,6 +1140,7 @@ $('cSide').addEventListener('click', e => {
   const m = e.target.closest('[data-cm]'); if (!m) return;
   const w = m.dataset.cm;
   if (w === 'peace') setPeace(!peace());
+  else if (w === 'asStop') stopAssault('Đã dừng tổng tiến quân');
   else if (w === 'gen') { const gs = generals(), on = !gs.every(u => u.sel); for (const u of UN) u.sel = false; for (const g of gs) g.sel = on; if (on) toast('Đã chọn tướng: bấm đất để cả đạo quân đi theo, bấm giặc hoặc thành giặc để cả đạo cùng đánh'); }
   else if (w === 'all') selectAll();
   else if (w === 'home') { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); myUnits().filter(u => u.guard == null).forEach((u, q) => { u.sel = false; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); toast('Toàn quân rút về giữ thành'); }
