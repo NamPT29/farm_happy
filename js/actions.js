@@ -54,7 +54,7 @@ function clickWell() {
 function spawnPredator(kind, xOff = 0, quiet = false) {
   const P = PRED[kind];
   S.bears.push({ kind, x: PX1 + 40 + xOff, y: rnd(PY0 + 40, PY1 - 40), tx: rnd(PX0 + 80, PX1 - 80), ty: rnd(PY0 + 30, PY1 - 30), hits: 0,
-    need: isFree() ? P.hp : 5 + Math.floor(S.lv / 3), dmg: P.dmg, life: 28, shake: 0, cd: 1 });
+    need: isFree() ? P.hp : 5 + Math.floor(S.lv / 3), dmg: P.dmg, life: 28, shake: 0, cd: P.atkCd });
   if (!quiet) toast(`${P.name} xuất hiện!` + (isFree() && S.gd.some(g => g.st === 'post') ? ' Bảo vệ đang ra đánh!' : ' Bấm liên tục để nhốt nó!'));
 }
 function hitBear(b, dmg = 1, txtColor = '#c8372d') {

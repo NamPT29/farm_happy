@@ -104,8 +104,8 @@ const guardDmg = (lv = guardLv()) => GUARD.dmgBase * (2 ** (lv - 1));
 const REFUND = 0.5;
 // predators of the free farm; they fight the guards before going for the animals
 const PRED = {
-  gau:  { name: 'Gấu',   img: 'bear', hp: 20, dmg: 1, size: 62 },
-  sutu: { name: 'Sư tử', img: 'lion', hp: 30, dmg: 2, size: 66 },
+  gau:  { name: 'Gấu',   img: 'bear', hp: 20, dmg: 1, bites: 8, atkCd: 2, size: 62 },
+  sutu: { name: 'Sư tử', img: 'lion', hp: 30, dmg: 2, bites: 5, atkCd: 2, size: 66 },
 };
 // player click kills a bear (20 HP) in 5-7 hits (3-4 dmg) and a lion (30 HP) in 5-6 hits (5-6 dmg)
 const playerClickDmg = b => (b.kind === 'sutu' ? 5 : 3) + (Math.random() < 0.5 ? 0 : 1);

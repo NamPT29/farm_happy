@@ -141,30 +141,33 @@ function update(dt) {
   S.killCd = Math.max(0, S.killCd - dt);
   for (let i = S.bears.length - 1; i >= 0; i--) {
     const b = S.bears[i]; b.life -= dt; b.shake = Math.max(0, b.shake - dt);
+    const P = PRED[b.kind || 'gau'];
     // a guard on duty draws the predator into a fight; it only hunts animals when no guard can stand
     const foe = isFree() ? S.gd.filter(g => g.st === 'post').sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0] : null;
     if (foe) {
       b.life = Math.max(b.life, 5);
       if (walk(b, foe.x + (b.x < foe.x ? -30 : 30), foe.y, 60, dt) < 40) {
         b.fight = true; b.cd -= dt;
-        if (b.cd <= 0) { b.cd = 1; foe.hp -= b.dmg; foe.hurt = 0.25; S.fx.push({ t: 'txt', txt: '-' + b.dmg, x: foe.x, y: foe.y - 30, life: 0.8, c: '#c8372d' }); if (foe.hp <= 0) knockOut(foe); }
+        if (b.cd <= 0) { b.cd = P.atkCd; foe.hp -= b.dmg; foe.hurt = 0.25; S.fx.push({ t: 'txt', txt: '-' + b.dmg, x: foe.x, y: foe.y - 30, life: 0.8, c: '#c8372d' }); if (foe.hp <= 0) knockOut(foe); }
       }
       continue;
     }
-    // chase and attack the nearest animal using HP when no guard stands in the way
+    // chase and attack the nearest animal (bear: 8 bites, lion: 5 bites, 2s per bite)
     const prey = S.animals.slice().sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0];
     if (prey) {
       b.life = Math.max(b.life, 5);
       if (walk(b, prey.x + (b.x < prey.x ? -26 : 26), prey.y, 48, dt) < 38) {
         b.fight = true; b.cd -= dt;
         if (b.cd <= 0) {
-          b.cd = 1; prey.hp -= b.dmg; prey.hurt = 0.25; sfx('thud');
+          const biteDmg = prey.maxHp / P.bites;
+          b.cd = P.atkCd; prey.hp -= biteDmg; prey.hurt = 0.25; sfx('thud');
+          const shownDmg = Math.round(biteDmg * 100) / 100;
           S.fx.push({ t: 'img', img: 'collision', x: prey.x + rnd(-8, 8), y: prey.y - 10, life: 0.3, s: 32 });
-          S.fx.push({ t: 'txt', txt: '-' + b.dmg, x: prey.x, y: prey.y - 26, life: 0.75, c: '#c8372d' });
-          if (prey.hp <= 0) {
+          S.fx.push({ t: 'txt', txt: '-' + shownDmg, x: prey.x, y: prey.y - 26, life: 0.75, c: '#c8372d' });
+          if (prey.hp <= 1e-6) {
             const idx = S.animals.indexOf(prey);
             if (idx >= 0) S.animals.splice(idx, 1);
-            toast(`${PRED[b.kind || 'gau'].name} đã hạ gục một con ${ANIMALS[prey.k].name}!`);
+            toast(`${P.name} đã hạ gục một con ${ANIMALS[prey.k].name}!`);
           }
         }
       } else b.fight = false;

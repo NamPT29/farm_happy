@@ -129,7 +129,7 @@ function renderWild() {
   html += '<h3>Thả thú rừng ngay</h3>';
   for (const k of ['gau', 'sutu']) {
     const P = PRED[k];
-    html += `<div class="row"><img class="ic" src="img/${P.img}.png" alt=""><span class="nm">${P.name}<br><small>${P.hp} máu · cắn ${P.dmg} máu/giây · lồng bán ${nf(price(k))} xu</small></span><button class="btn" data-spawn="${k}" ${full ? 'disabled' : ''}>Gọi 1 ${P.name.toLowerCase()}</button></div>`;
+    html += `<div class="row"><img class="ic" src="img/${P.img}.png" alt=""><span class="nm">${P.name}<br><small>${P.hp} máu · ${P.atkCd}s cắn 1 lần · ${P.bites} phát hạ vật nuôi · lồng bán ${nf(price(k))} xu</small></span><button class="btn" data-spawn="${k}" ${full ? 'disabled' : ''}>Gọi 1 ${P.name.toLowerCase()}</button></div>`;
   }
   html += `<div class="row"><img class="ic" src="img/crossed-swords.png" alt=""><span class="nm">Đợt thú rừng (2 Gấu + 1 Sư tử)<br><small>Thả cả đợt để bảo vệ hợp sức chiến đấu</small></span><button class="btn" data-spawn="wave" ${S.bears.length + 1 > WILD_MAX ? 'disabled' : ''}>Gọi cả đợt</button></div>`;
   html += '<h3>Tự động</h3>';

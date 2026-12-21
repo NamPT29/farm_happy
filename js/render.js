@@ -218,7 +218,7 @@ function drawAnimal(a) {
   if (a.hp < a.maxHp) {
     const ratio = Math.max(0, a.hp / a.maxHp);
     bar(a.x - 18, barY, 36, ratio, ratio > 0.5 ? '#3fae4a' : ratio > 0.25 ? '#ffb300' : '#e53935');
-    label(`${Math.max(0, Math.round(a.hp))}/${a.maxHp}`, a.x, barY + 12, 10, '#c8372d');
+    label(`${Math.max(0, Math.ceil(a.hp - 1e-6))}/${a.maxHp}`, a.x, barY + 12, 10, '#c8372d');
     barY += 19;
   }
   if (a.hunger < 0.35) {
