@@ -208,6 +208,10 @@ function updateHud() {
     $('hMoney').innerHTML = parts[0]; $('hTime').innerHTML = parts[1]; $('hWater').innerHTML = parts[2]; $('hStore').innerHTML = parts[3]; $('goals').innerHTML = parts[4];
   }
   for (const b of $('buy').querySelectorAll('[data-buy]')) b.disabled = !b.hasAttribute('data-locked') && S.coins < ANIMALS[b.dataset.buy].price;
-  const wb = $('wildBadge'); if (wb) { wb.hidden = !S.bears.length; wb.textContent = S.bears.length; }
+  const wb = $('wildBadge');
+  if (wb && isFree()) {
+    wb.hidden = false;
+    wb.textContent = S.bears.length ? `⚔️ ${S.bears.length}` : S.autoWild === false ? 'Tắt' : `${Math.max(1, Math.ceil(S.nextBear))}s`;
+  }
 }
 

@@ -88,7 +88,7 @@ function newFree(d) {
     if (typeof d.autoWild === 'boolean') S.autoWild = d.autoWild;
     if (typeof d.guardLv === 'number') S.guardLv = Math.max(1, Math.min(GUARD.dmgCost.length + 1, Math.round(d.guardLv)));
     for (const k of ['coins', 't', 'water', 'house', 'nextBear', 'flv', 'hire', 'hireSpd', 'guard', 'hosp']) if (typeof d[k] === 'number') S[k] = d[k];
-    if (S.nextBear > WILD_INTERVAL) S.nextBear = WILD_INTERVAL;
+    if (!Number.isFinite(S.nextBear) || S.nextBear > WILD_INTERVAL) S.nextBear = WILD_INTERVAL;
     if (d.ex && d.ex.nguoilam && !d.hire) S.hire = 1; // the old single helper becomes the first hire
     for (const k of ['veh', 'ex', 'wh', 'got', 'bld', 'slot']) if (d[k]) S[k] = d[k];
     // older saves: factories had fixed plots, and there was no farm level yet
