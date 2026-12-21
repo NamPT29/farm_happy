@@ -2,7 +2,7 @@
 function buildShop() {
   const lock = k => isFree() && ANIMALS[k].lv > S.flv;
   $('buy').innerHTML = '<h3>Mua vật nuôi</h3>' + S.L.unlock.map(k => `<button class="btn g" data-buy="${k}" ${lock(k) ? 'data-locked' : ''}>${ic(ANIMALS[k].img)} ${ANIMALS[k].name} <span class="p">${lock(k) ? '🔒 Cấp ' + ANIMALS[k].lv : nf(ANIMALS[k].price)}</span></button>`).join('')
-    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` : '');
+    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.fac || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` : '');
   $('restartBtn').hidden = isFree();
 }
 $('buy').addEventListener('click', e => {
@@ -63,6 +63,7 @@ $('pickRows').addEventListener('click', e => {
 });
 function renderHire() {
   const n = S.hire || 0, c = HIRE.cost[n], sl = S.hireSpd || 0, sc = HIRE.speedCost[sl];
+  const fn = S.fac || 0, fc = WORKER.cost[fn], fsl = S.facSpd || 0, fsc = WORKER.speedCost[fsl];
   const g = S.guard || 0, gc = GUARD.cost[g];
   const glv = guardLv(), gdc = GUARD.dmgCost[glv - 1];
   const names = ['Đi bộ', 'Đi nhanh', 'Chạy'];
@@ -72,6 +73,12 @@ function renderHire() {
     + (c != null ? `<button class="btn g" data-hire="wk" ${S.coins < c ? 'disabled' : ''}>Thuê thêm · ${nf(c)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
   if (n) html += `<div class="row"><img class="ic" src="img/dashing-away.png" alt=""><span class="nm">Tốc độ nhặt: ${names[sl]}<br><small>${sc != null ? 'Lên: ' + names[sl + 1] : 'Nhanh nhất rồi'}</small></span>`
     + (sc != null ? `<button class="btn g" data-hire="spd" ${S.coins < sc ? 'disabled' : ''}>${nf(sc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
+  html += `<h3>Công nhân nhà máy</h3><p style="margin:0">Tự lấy nguyên liệu trong kho và chạy đến các nhà máy đang rảnh để sản xuất tự động (bỏ qua nhà máy cấp 4 đã tự chạy).</p>`;
+  html += `<div class="row"><img class="ic" src="img/worker.png" alt=""><span class="nm">Đang có ${fn}/${WORKER.cost.length} công nhân<br><small>${fn ? 'Tốc độ: ' + names[fsl] : 'Chưa thuê ai'}</small></span>`
+    + (fn ? `<button class="btn s" data-fire="fac">Cho nghỉ 1 · +${nf(WORKER.cost[fn - 1] * REFUND)}</button>` : '')
+    + (fc != null ? `<button class="btn g" data-hire="fac" ${S.coins < fc ? 'disabled' : ''}>Thuê thêm · ${nf(fc)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
+  if (fn) html += `<div class="row"><img class="ic" src="img/dashing-away.png" alt=""><span class="nm">Tốc độ chạy xưởng: ${names[fsl]}<br><small>${fsc != null ? 'Lên: ' + names[fsl + 1] : 'Nhanh nhất rồi'}</small></span>`
+    + (fsc != null ? `<button class="btn g" data-hire="facSpd" ${S.coins < fsc ? 'disabled' : ''}>${nf(fsc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
   html += `<h3>Bảo vệ diệt thú rừng</h3><p style="margin:0">Khi gấu/sư tử xuất hiện, bảo vệ lao tới đánh cho tới khi thú bị nhốt vào lồng. Sát thương lv1 là ${GUARD.dmgBase} và <b>x2 mỗi cấp</b>. Không có thú rừng thì họ đứng gác ở góc đồng cỏ.</p>`;
   html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Đang có ${g}/${GUARD.cost.length} bảo vệ<br><small>Cấp ${glv} · ${guardDmg(glv)} dame/đòn</small></span>`
     + (g ? `<button class="btn s" data-fire="gd">Cho nghỉ 1 · +${nf(GUARD.cost[g - 1] * REFUND)}</button>` : '')
@@ -87,11 +94,14 @@ $('hireRows').addEventListener('click', e => {
     const k = h.dataset.hire;
     if (k === 'wk') { const c = HIRE.cost[S.hire || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hire = (S.hire || 0) + 1; toast(`Đã thuê người nhặt đồ thứ ${S.hire}!`); }
     else if (k === 'spd') { const c = HIRE.speedCost[S.hireSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hireSpd = (S.hireSpd || 0) + 1; toast('Người nhặt đồ đã nhanh hơn!'); }
+    else if (k === 'fac') { const c = WORKER.cost[S.fac || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.fac = (S.fac || 0) + 1; toast(`Đã thuê công nhân nhà máy thứ ${S.fac}!`); }
+    else if (k === 'facSpd') { const c = WORKER.speedCost[S.facSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.facSpd = (S.facSpd || 0) + 1; toast('Công nhân nhà máy đã chạy nhanh hơn!'); }
     else if (k === 'gdDmg') { const glv = guardLv(), c = GUARD.dmgCost[glv - 1]; if (c == null || S.coins < c) return; S.coins -= c; S.guardLv = glv + 1; toast(`Bảo vệ lên cấp ${S.guardLv}! Dame tăng thành ${guardDmg()}!`); }
     else { const c = GUARD.cost[S.guard || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.guard = (S.guard || 0) + 1; toast(`Đã thuê bảo vệ thứ ${S.guard}!`); }
     sfx('up');
   } else if (f) {
     if (f.dataset.fire === 'wk' && S.hire > 0) { const r = Math.round(HIRE.cost[S.hire - 1] * REFUND); S.hire--; S.coins += r; toast(`Đã cho 1 người nhặt đồ nghỉ, nhận lại ${nf(r)} xu`); }
+    else if (f.dataset.fire === 'fac' && S.fac > 0) { const r = Math.round(WORKER.cost[S.fac - 1] * REFUND); S.fac--; S.coins += r; toast(`Đã cho 1 công nhân nhà máy nghỉ, nhận lại ${nf(r)} xu`); }
     else if (f.dataset.fire === 'gd' && S.guard > 0) { const r = Math.round(GUARD.cost[S.guard - 1] * REFUND); S.guard--; S.coins += r; toast(`Đã cho 1 bảo vệ nghỉ, nhận lại ${nf(r)} xu`); }
     else return;
     sfx('coin');

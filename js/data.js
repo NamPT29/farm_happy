@@ -5,7 +5,7 @@ const IMGS = ['chicken', 'duck', 'ewe', 'honeybee', 'cow', 'pig', 'bear', 'dog',
   'locked', 'coin', 'construction', 'thought-balloon', 'herb', 'seedling', 'sparkles', 'blossom', 'hibiscus', 'mushroom', 'rock', 'shamrock',
   'red-exclamation-mark', 'droplet', 'package', 'cloud', 'bouquet', 'money-bag',
   'birthday-cake', 'pizza', 'chocolate-bar', 'dress', 'wrapped-gift', 'hamburger', 'glowing-star', 'police-officer',
-  'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz'];
+  'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz', 'worker'];
 const IM = {};
 let imgsLeft = IMGS.length;
 for (const n of IMGS) { const i = new Image(); i.onload = i.onerror = () => { imgsLeft--; }; i.src = 'img/' + n + '.png'; IM[n] = i; }
@@ -97,6 +97,8 @@ const VEHICLES = [
 ];
 // hired helpers who walk around and pick up goods into the warehouse
 const HIRE = { cost: [1500, 4000, 9000, 18000], speed: [100, 140, 190], speedCost: [3000, 8000] };
+// factory workers walk to built factories and automatically start production batches
+const WORKER = { cost: [2000, 5000, 12000, 25000], speed: [105, 145, 200], speedCost: [3500, 9000] };
 // guards rush at bears and beat them into a cage; damage starts at 2 (lv1) and doubles each level
 const GUARD = { cost: [3000, 8000, 20000], hit: 0.45, speed: 150, dmgBase: 2, dmgCost: [2000, 5000, 12000, 30000] };
 const guardLv = () => Math.max(1, (S && S.guardLv) || 1);
@@ -195,7 +197,7 @@ function layout() {
   SIGN.on = free && E < UPG.dat.cost.length;
   Object.assign(SIGN, { x: PX1 + 18, y: PY0 + 10, w: W - PX1 - 30, h: 190 });
   if (S && S.grass) normGrass();
-  if (S && S.dog) { S.dog.home = [430, WH.y + 84]; S.wk.forEach((w, i) => { w.home = [120 + (i % 2) * 40, PY1 - 30 - Math.floor(i / 2) * 50]; }); S.gd.forEach((g, i) => { g.home = [PX1 - 40 - i * 60, PY0 + 30]; }); }
+  if (S && S.dog) { S.dog.home = [430, WH.y + 84]; S.wk.forEach((w, i) => { w.home = [120 + (i % 2) * 40, PY1 - 30 - Math.floor(i / 2) * 50]; }); S.facWk.forEach((w, i) => { w.home = [WH.x + 28 + i * 38, WH.y - 24]; }); S.gd.forEach((g, i) => { g.home = [PX1 - 40 - i * 60, PY0 + 30]; }); }
   fit();
 }
 function normGrass() {

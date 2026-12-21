@@ -82,6 +82,39 @@ function updateFree(dt) {
     if (w.it) { if (walk(w, w.it.x, w.it.y, sp, dt) < 6) { collect(w.it); w.it = null; } }
     else walk(w, w.home[0], w.home[1], 60, dt);
   }
+  // factory workers: each one heads for an idle factory that has stock in the warehouse and starts a batch
+  S.facWk.length = Math.min(S.facWk.length, S.fac || 0);
+  while (S.facWk.length < (S.fac || 0)) { S.facWk.push({ x: WH.x + WH.w / 2, y: WH.y - 10, dirR: true, bld: null, home: [WH.x + 28, WH.y - 24] }); layout(); }
+  const fsp = WORKER.speed[S.facSpd || 0];
+  for (const w of S.facWk) {
+    if (w.bld) {
+      const b = BUILD[w.bld], st = S.bld[w.bld];
+      if (!st || b.x == null || st.busy > 0 || blv(st) >= BLV.max || !(S.wh[b.in] > 0)) w.bld = null;
+    }
+    if (!w.bld) {
+      let best = null, bd = 1e9;
+      for (const id in S.bld) {
+        const b = BUILD[id], st = S.bld[id];
+        if (!st || b.x == null || st.busy > 0 || blv(st) >= BLV.max) continue;
+        if (S.facWk.some(o => o !== w && o.bld === id)) continue;
+        const reserved = S.facWk.filter(o => o !== w && o.bld && BUILD[o.bld].in === b.in).length;
+        if ((S.wh[b.in] || 0) - reserved <= 0) continue;
+        const fx = b.x + BW / 2, fy = b.row === 'b' ? by(b) - 10 : BY + BH + 10;
+        const d = dist(w.x, w.y, fx, fy); if (d < bd) { bd = d; best = id; }
+      }
+      w.bld = best;
+    }
+    if (w.bld) {
+      const b = BUILD[w.bld], fx = b.x + BW / 2, fy = b.row === 'b' ? by(b) - 10 : BY + BH + 10;
+      if (walk(w, fx, fy, fsp, dt) < 8) {
+        if (S.bld[w.bld].busy <= 0 && (S.wh[b.in] || 0) > 0) {
+          startBatch(w.bld); sfx('pop');
+          S.fx.push({ t: 'fly', img: ITEMS[b.in].img, x: w.x, y: w.y - 16, tx: b.x + BW / 2, ty: by(b) + 60, life: 0.45, dur: 0.45 });
+        }
+        w.bld = null;
+      }
+    } else walk(w, w.home[0], w.home[1], 65, dt);
+  }
   S.saveT -= dt;
   if (S.saveT <= 0) { S.saveT = 3; saveFree(); }
 }
