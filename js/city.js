@@ -140,12 +140,14 @@ function collectAll(quiet) { let s = 0; for (const b of CT.b) s += collectB(b, t
 // ---- armies (live; only your own troops are saved)
 let UN = [], warReady = false; // every unit on the map: { k, team, camp, x, y, hp, max, atk, cdT, ord, post, sel }
 const trainYard = k => ({ linh: 'linh', cung: 'ban', ngua: 'ngua', voi: 'voi', tky: 'tky', tuong: 'tuong' })[EU[k].b];
+// your own troops in Map 4 can be stronger than the shared base stats (kỵ binh as tough as a war elephant)
+const MY_BOOST = { ky: { hp: 650, atk: 20, vsB: 1.5 } };
 function mkUnit(k, team, x, y, m = 1, extra = {}) {
-  const d = EU[k];
+  const d = team > 0 && MY_BOOST[k] ? { ...EU[k], ...MY_BOOST[k] } : EU[k];
   const hpM = team > 0 ? 1 + 0.2 * Math.max(0, bLv(trainYard(k)) - 1) : m * 1.1;
   const atkM = team > 0 ? 1 + 0.2 * bLv('ren') : m;
   const hp = Math.round(d.hp * hpM);
-  return Object.assign({ k, team, x, y, hp, max: hp, atk: d.atk * atkM, cdT: rnd(0, 0.6), hurt: 0, seed: rnd(0, 6), moving: false, ord: null, post: [x, y], sel: false }, extra);
+  return Object.assign({ k, team, x, y, hp, max: hp, vsB: d.vsB, atk: d.atk * atkM, cdT: rnd(0, 0.6), hurt: 0, seed: rnd(0, 6), moving: false, ord: null, post: [x, y], sel: false }, extra);
 }
 function spawnGarrison(ci, k) {
   const C = CAMPS[ci], [fx, fy] = isoXY(...C.c);
@@ -222,7 +224,7 @@ function hitBuilding(u, b, dmg) {
 }
 function hitFort(u, ci, dmg) {
   const st = CT.camps[ci]; if (st.dead) return;
-  const v = dmg * (EU[u.k].vsB || 1);
+  const v = dmg * (u.vsB || 1);
   st.hp -= v;
   const [x, y] = fortXY(ci);
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 60, life: 0.3, dur: 0.3 });
@@ -284,7 +286,7 @@ function stepUnit(u, dt) {
       if (foe) { if (Math.hypot(foe.x - u.x, foe.y - u.y) <= rng) return strike(u, dt, () => hitUnit(u, foe, dmgVs(u, foe))); stepTo(u, foe.x, foe.y, dt); return; }
       const go = g.ord || {};
       if (go.fort != null && fortAlive(go.fort)) { const [fx, fy] = fortXY(go.fort); if (Math.hypot(fx - g.x, fy - g.y) < LEAD_R + 120) { if (Math.hypot(fx - u.x, fy - u.y) <= rng + 60) return strike(u, dt, () => hitFort(u, go.fort, u.atk * 1.2)); stepTo(u, fx + u.fo[0] * 0.6, fy + 30 + u.fo[1] * 0.6, dt); return; } }
-      if (go.eb && CT.eb.includes(go.eb)) { const [bx, by] = isoXY(go.eb.i, go.eb.j); if (Math.hypot(bx - g.x, by - g.y) < LEAD_R) { if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, go.eb, u.atk * 1.2 * (d.vsB || 1))); stepTo(u, bx + u.fo[0] * 0.4, by + 20 + u.fo[1] * 0.4, dt); return; } }
+      if (go.eb && CT.eb.includes(go.eb)) { const [bx, by] = isoXY(go.eb.i, go.eb.j); if (Math.hypot(bx - g.x, by - g.y) < LEAD_R) { if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, go.eb, u.atk * 1.2 * (u.vsB || 1))); stepTo(u, bx + u.fo[0] * 0.4, by + 20 + u.fo[1] * 0.4, dt); return; } }
       stepTo(u, g.x + u.fo[0], g.y + u.fo[1], dt); return;
     }
   }
@@ -294,7 +296,7 @@ function stepUnit(u, dt) {
     const near = nearestFoe(u, rng + 40);
     if (near) return strike(u, dt, () => hitUnit(u, near, dmgVs(u, near)));
     const [bx, by] = isoXY(b.i, b.j);
-    if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, b, u.atk * (d.vsB || 1)));
+    if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, b, u.atk * (u.vsB || 1)));
     stepTo(u, bx + (u.seed - 3) * 8, by + 20, dt); return;
   }
   if (u.team > 0 && u.ord && u.ord.fort != null) {
@@ -333,7 +335,7 @@ function stepUnit(u, dt) {
     const b = nearestBuilding(u, u.camp);
     if (!b) { u.raid = false; return; }
     const [bx, by] = isoXY(b.i, b.j);
-    if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitBuilding(u, b, u.atk * (d.vsB || 1)));
+    if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitBuilding(u, b, u.atk * (u.vsB || 1)));
     stepTo(u, bx, by, dt); return;
   }
   stepTo(u, ...u.post, dt);
