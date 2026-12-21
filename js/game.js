@@ -123,7 +123,7 @@ function update(dt) {
     if (a.hunger < 0.45 && a.gx < 0) { const g = findGrass(a); if (g) { a.gx = g[0]; a.gy = g[1]; a.tx = g[2]; a.ty = g[3]; } }
     const dd = dist(a.x, a.y, a.tx, a.ty);
     if (dd < 3) {
-      if (a.gx >= 0) { S.grass[a.gy][a.gx] = 0; a.gx = -1; a.hunger = Math.min(1, a.hunger + 0.55); if (a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + Math.max(2, Math.round(a.maxHp * 0.25))); a.eat = 0.7; continue; }
+      if (a.gx >= 0) { S.grass[a.gy][a.gx] = 0; a.gx = -1; a.hunger = Math.min(1, a.hunger + 0.55); a.eat = 0.7; continue; }
       if (a.wait > 0) a.wait -= dt;
       else { a.tx = rnd(PX0 + 24, PX1 - 24); a.ty = rnd(PY0 + 30, PY1 - 18); a.wait = rnd(0.3, 1.8); }
     } else walk(a, a.tx, a.ty, d.speed * (a.gx >= 0 ? 1.3 : 1), dt);
@@ -150,11 +150,15 @@ function update(dt) {
       }
       continue;
     }
-    // chase and attack the nearest animal (bear: 8 bites, lion: 5 bites, 2s per bite)
-    const prey = S.animals.slice().sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0];
+    // chase and lock onto the nearest animal (bear: 8 bites, lion: 5 bites, 2s per bite)
+    if (!b.prey || !S.animals.includes(b.prey)) {
+      b.prey = S.animals.slice().sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0] || null;
+    }
+    const prey = b.prey;
     if (prey) {
       b.life = Math.max(b.life, 5);
-      if (walk(b, prey.x + (b.x < prey.x ? -26 : 26), prey.y, 48, dt) < 38) {
+      walk(b, prey.x + (b.x < prey.x ? -24 : 24), prey.y, 82, dt);
+      if (dist(b.x, b.y, prey.x, prey.y) < 44) {
         b.fight = true; b.cd -= dt;
         if (b.cd <= 0) {
           const biteDmg = prey.maxHp / P.bites;
@@ -165,6 +169,7 @@ function update(dt) {
           if (prey.hp <= 1e-6) {
             const idx = S.animals.indexOf(prey);
             if (idx >= 0) S.animals.splice(idx, 1);
+            b.prey = null;
             toast(`${P.name} đã hạ gục một con ${ANIMALS[prey.k].name}!`);
           }
         }
