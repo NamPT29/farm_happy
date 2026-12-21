@@ -16,18 +16,16 @@ function walk(o, tx, ty, sp, dt) {
   return d - s;
 }
 function updateFree(dt) {
-  if (S.autoWild !== false) {
-    S.nextBear -= dt;
-    if (S.nextBear <= 0) {
-      S.nextBear = WILD_INTERVAL;
-      const slots = Math.max(0, WILD_MAX - S.bears.length);
-      if (slots > 0 && S.animals.length > 0) {
-        const count = Math.min(slots, Math.random() < 0.5 ? 1 : 2);
-        const list = Array.from({ length: count }, () => (Math.random() < 0.5 ? 'sutu' : 'gau'));
-        list.forEach((kind, i) => spawnPredator(kind, i * 38, true));
-        const names = list.map(k => PRED[k].name).join(' và ');
-        toast(`${names} xông vào!` + (S.gd.some(g => g.st === 'post') ? ' Bảo vệ đang ra đánh!' : ' Bấm 5–7 lần để nhốt!'));
-      }
+  S.nextBear -= dt;
+  if (S.nextBear <= 0) {
+    S.nextBear = nextWildCd();
+    const slots = Math.max(0, WILD_MAX - S.bears.length);
+    if (slots > 0 && S.animals.length > 0) {
+      const count = Math.min(slots, Math.random() < 0.5 ? 1 : 2);
+      const list = Array.from({ length: count }, () => (Math.random() < 0.5 ? 'sutu' : 'gau'));
+      list.forEach((kind, i) => spawnPredator(kind, i * 38, true));
+      const names = list.map(k => PRED[k].name).join(' và ');
+      toast(`${names} xông vào!` + (S.gd.some(g => g.st === 'post') ? ' Bảo vệ đang ra đánh!' : ' Bấm 5–7 lần để nhốt!'));
     }
   }
   if (S.ex.cho) {
@@ -214,7 +212,7 @@ function updateHud() {
   const wb = $('wildBadge');
   if (wb && isFree()) {
     wb.hidden = false;
-    wb.textContent = S.bears.length ? `⚔️ ${S.bears.length}` : S.autoWild === false ? 'Tắt' : `${Math.max(1, Math.ceil(S.nextBear))}s`;
+    wb.textContent = S.bears.length ? `⚔️ ${S.bears.length}` : `${Math.max(1, Math.ceil(S.nextBear))}s`;
   }
 }
 

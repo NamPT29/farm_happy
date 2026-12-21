@@ -109,7 +109,8 @@ const PRED = {
 };
 // player click kills a bear (20 HP) in 5-7 hits (3-4 dmg) and a lion (30 HP) in 5-6 hits (5-6 dmg)
 const playerClickDmg = b => (b.kind === 'sutu' ? 5 : 3) + (Math.random() < 0.5 ? 0 : 1);
-const GUARD_HP = 100, WILD_MAX = 12, WILD_INTERVAL = 15;
+const GUARD_HP = 100, WILD_MAX = 12, WILD_MIN = 15, WILD_MAX_CD = 20;
+const nextWildCd = () => rnd(WILD_MIN, WILD_MAX_CD);
 // hospital heals knocked-out or hurt guards; levels heal faster
 const HOSP = { x: 16, y: 172, w: 144, h: 96, build: 5000, heal: [40, 25, 12], up: [6000, 15000] };
 const EXTRAS = [

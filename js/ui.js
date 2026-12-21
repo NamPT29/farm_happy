@@ -118,7 +118,6 @@ $('hospRows').addEventListener('click', e => {
 function renderWild() {
   const ready = S.gd.filter(g => g.st === 'post').length;
   const busy = S.gd.length - ready;
-  const autoOn = S.autoWild !== false;
   const full = S.bears.length >= WILD_MAX;
   let html = '';
   if (!S.guard) {
@@ -133,18 +132,12 @@ function renderWild() {
   }
   html += `<div class="row"><img class="ic" src="img/crossed-swords.png" alt=""><span class="nm">Đợt thú rừng (2 Gấu + 1 Sư tử)<br><small>Thả cả đợt để bảo vệ hợp sức chiến đấu</small></span><button class="btn" data-spawn="wave" ${S.bears.length + 1 > WILD_MAX ? 'disabled' : ''}>Gọi cả đợt</button></div>`;
   html += '<h3>Tự động</h3>';
-  html += `<div class="row"><img class="ic" src="img/bear.png" alt=""><span class="nm">Thú rừng tự xuất hiện: <b>${autoOn ? 'Bật' : 'Tắt'}</b><br><small>${autoOn ? `Mỗi ${WILD_INTERVAL} giây ra 1–2 con (còn ${Math.max(1, Math.ceil(S.nextBear))} giây)` : 'Chỉ xuất hiện khi bạn tự gọi'}</small></span><button class="btn ${autoOn ? 's' : 'g'}" id="wildAuto">${autoOn ? 'Tắt tự động' : 'Bật tự động'}</button></div>`;
+  html += `<div class="row"><img class="ic" src="img/bear.png" alt=""><span class="nm">Thú rừng tự xuất hiện: <b>Luôn bật</b><br><small>Tự ra ngẫu nhiên mỗi ${WILD_MIN}–${WILD_MAX_CD} giây (1–2 con), không cần gọi · đợt tiếp sau khoảng ${Math.max(1, Math.ceil(S.nextBear))} giây</small></span></div>`;
   $('wildRows').innerHTML = html;
 }
 $('wildRows').addEventListener('click', e => {
   if (!S || S.done) return;
   if (e.target.closest('#wildHire')) { closeM('mWild'); renderHire(); openM('mHire'); return; }
-  if (e.target.closest('#wildAuto')) {
-    S.autoWild = !(S.autoWild !== false);
-    if (S.autoWild && S.nextBear <= 0) S.nextBear = WILD_INTERVAL;
-    toast(S.autoWild ? 'Đã bật tự động ra thú rừng' : 'Đã tắt tự động ra thú rừng');
-    saveFree(); renderWild(); return;
-  }
   const b = e.target.closest('[data-spawn]'); if (!b) return;
   const k = b.dataset.spawn;
   const list = k === 'wave' ? ['gau', 'gau', 'sutu'] : [k];

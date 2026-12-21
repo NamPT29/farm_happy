@@ -16,7 +16,7 @@ function freeSnap() {
     animals: S.animals.map(a => ({ k: a.k, x: a.x, y: a.y, hunger: Math.max(0.3, a.hunger), prog: a.prog, hp: Math.round(a.hp) })),
     items: S.items.filter(i => !ITEMS[i.k].size).map(i => ({ k: i.k, x: i.x, y: i.y, life: i.life })),
     truck: { away: S.truck.away, value: S.truck.value, total: S.truck.total },
-    grass: S.grass, nextBear: S.nextBear, autoWild: S.autoWild !== false, hire: S.hire, hireSpd: S.hireSpd, guard: S.guard, guardLv: S.guardLv || 1, gdHp: S.gd.map(g => Math.round(g.hp)), hosp: S.hosp,
+    grass: S.grass, nextBear: S.nextBear, autoWild: true, hire: S.hire, hireSpd: S.hireSpd, guard: S.guard, guardLv: S.guardLv || 1, gdHp: S.gd.map(g => Math.round(g.hp)), hosp: S.hosp,
   };
 }
 function saveFree() {
@@ -82,13 +82,13 @@ function newLevel(i) {
 }
 function newFree(d) {
   S = baseState('free', FREE_L); S.lv = -1;
-  Object.assign(S, { nextBear: WILD_INTERVAL, autoWild: true, dog: { x: 430, y: WH.y + 84 }, wk: [], hire: 0, hireSpd: 0, gd: [], guard: 0, guardLv: 1, gdHp: [], hosp: 0, saveT: 3 });
+  Object.assign(S, { nextBear: nextWildCd(), autoWild: true, dog: { x: 430, y: WH.y + 84 }, wk: [], hire: 0, hireSpd: 0, gd: [], guard: 0, guardLv: 1, gdHp: [], hosp: 0, saveT: 3 });
   if (d) {
     if (Array.isArray(d.gdHp)) S.gdHp = d.gdHp;
-    if (typeof d.autoWild === 'boolean') S.autoWild = d.autoWild;
     if (typeof d.guardLv === 'number') S.guardLv = Math.max(1, Math.min(GUARD.dmgCost.length + 1, Math.round(d.guardLv)));
     for (const k of ['coins', 't', 'water', 'house', 'nextBear', 'flv', 'hire', 'hireSpd', 'guard', 'hosp']) if (typeof d[k] === 'number') S[k] = d[k];
-    if (!Number.isFinite(S.nextBear) || S.nextBear > WILD_INTERVAL) S.nextBear = WILD_INTERVAL;
+    if (!Number.isFinite(S.nextBear) || S.nextBear > WILD_MAX_CD || S.nextBear <= 0) S.nextBear = nextWildCd();
+    S.autoWild = true;
     if (d.ex && d.ex.nguoilam && !d.hire) S.hire = 1; // the old single helper becomes the first hire
     for (const k of ['veh', 'ex', 'wh', 'got', 'bld', 'slot']) if (d[k]) S[k] = d[k];
     // older saves: factories had fixed plots, and there was no farm level yet
