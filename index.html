@@ -19,7 +19,7 @@
   <button class="free" id="freeBtn"><img src="img/house-with-garden.png" alt=""><span><b>Nông trại của tôi</b><small id="freeSub"></small></span></button>
   <h2 class="sub">Chơi theo màn</h2>
   <div id="levels"></div>
-  <div class="acts"><button class="btn s" id="howBtn">Cách chơi</button></div>
+  <div class="acts"><button class="btn s" id="dataBtn">Xuất / Nhập dữ liệu</button><button class="btn s" id="howBtn">Cách chơi</button></div>
   <p class="credit">Hình ảnh: Microsoft Fluent Emoji (giấy phép MIT)</p>
 </section>
 
@@ -78,7 +78,7 @@
 <div class="modal" id="mUp"><div class="card">
   <h2>Nâng cấp</h2>
   <div id="upRows"></div>
-  <div class="acts"><button class="btn s" id="resetBtn">Xây lại nông trại từ đầu</button><button class="btn g" data-close="mUp">Xong</button></div>
+  <div class="acts"><button class="btn s" id="upDataBtn">Xuất / Nhập dữ liệu</button><button class="btn s" id="resetBtn">Xây lại nông trại từ đầu</button><button class="btn g" data-close="mUp">Xong</button></div>
 </div></div>
 
 <div class="modal" id="mBld"><div class="card">
@@ -156,6 +156,25 @@
   <div id="tipGoals"></div>
   <p id="tipText"></p>
   <div class="acts"><button class="btn g" id="tipGo">Bắt đầu</button></div>
+</div></div>
+
+<div class="modal" id="mData"><div class="card">
+  <h2>Xuất / Nhập dữ liệu</h2>
+  <p style="margin:0 0 6px">Dùng để sao lưu hoặc chuyển tiến độ (từ <b>claude.ai</b> sang bản local / GitHub Pages) mà vẫn giữ nguyên xu, vật nuôi, nhà máy và 10 màn chơi.</p>
+  <label for="dataBox" style="font-weight:700">Dữ liệu JSON</label>
+  <textarea id="dataBox" rows="6" spellcheck="false" placeholder="Bấm &quot;Xuất hiện tại&quot; để sao lưu, hoặc dán dữ liệu save vào đây rồi bấm &quot;Nhập dữ liệu&quot;"></textarea>
+  <p id="dataMsg" style="font-weight:700;min-height:1.4em;margin:4px 0 0"></p>
+  <div class="acts" style="justify-content:space-between">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn s" id="dataExport">Xuất hiện tại</button>
+      <button class="btn s" id="dataFileBtn">Chọn file .json</button>
+      <input type="file" id="dataFile" accept=".json,application/json,text/plain" hidden>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn g" id="dataImport">Nhập dữ liệu</button>
+      <button class="btn s" data-close="mData">Đóng</button>
+    </div>
+  </div>
 </div></div>
 
 <script src="js/data.js"></script>

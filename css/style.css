@@ -39,7 +39,8 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:4px 0 10px;font-weight
 .card p img{width:28px;height:28px;vertical-align:middle}
 .code{font:800 34px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:10px;text-align:center;background:#fff6df;border:3px dashed #c8372d;border-radius:12px;padding:12px 0 12px 10px;color:#3b2412;user-select:none}
 #cfInput{width:100%;font:700 22px ui-monospace,Menlo,Consolas,monospace;letter-spacing:8px;text-align:center;text-transform:uppercase;padding:10px;margin-top:10px;border:3px solid #c9a15e;border-radius:12px;background:#fff;color:#3b2412}
-#cfInput:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+#cfInput:focus-visible,#dataBox:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+#dataBox{width:100%;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:10px;margin-top:4px;border:3px solid #c9a15e;border-radius:12px;background:#fff;color:#3b2412;resize:vertical}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .row .nm{flex:1 1 140px;font-weight:700}
 .row small{font-weight:500}

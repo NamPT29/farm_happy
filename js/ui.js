@@ -252,4 +252,74 @@ $('resetBtn').onclick = () => {
     freeData = null; newFree(null); S.paused = false; toast('Đã bắt đầu nông trại mới');
   });
 };
+// ---- export / import save data (also accepts raw claude.ai localStorage dumps)
+function parseMaybeJson(v) {
+  if (typeof v !== 'string') return v;
+  try { return JSON.parse(v); } catch (e) { return null; }
+}
+function openDataModal() {
+  if (S) saveFree();
+  $('dataMsg').textContent = '';
+  $('dataMsg').style.color = '#1f7a1f';
+  $('dataBox').value = '';
+  openM('mData');
+}
+$('dataBtn').onclick = openDataModal;
+$('upDataBtn').onclick = () => { closeM('mUp'); openDataModal(); };
+$('dataExport').onclick = () => {
+  if (S) saveFree();
+  const payload = {
+    nongtrai_hoiha: save,
+    nongtrai_tudo: freeData,
+    nongtrai_audio: { m: AU.musicOn, s: AU.sfxOn },
+  };
+  const text = JSON.stringify(payload);
+  $('dataBox').value = text;
+  $('dataBox').select();
+  const doneMsg = ok => {
+    $('dataMsg').style.color = '#1f7a1f';
+    $('dataMsg').textContent = ok ? 'Đã xuất và copy vào clipboard! Bạn có thể lưu lại để sao lưu.' : 'Đã xuất JSON bên trên — hãy bấm Ctrl+C để copy.';
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => doneMsg(true), () => doneMsg(false));
+  else doneMsg(false);
+};
+$('dataFileBtn').onclick = () => $('dataFile').click();
+$('dataFile').onchange = e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { $('dataBox').value = String(r.result || ''); $('dataMsg').style.color = '#1f7a1f'; $('dataMsg').textContent = `Đã đọc file ${f.name}. Bấm "Nhập dữ liệu" để áp dụng.`; };
+  r.readAsText(f);
+  e.target.value = '';
+};
+$('dataImport').onclick = () => {
+  const raw = $('dataBox').value.trim();
+  if (!raw) { $('dataMsg').style.color = '#c8372d'; $('dataMsg').textContent = 'Hãy dán dữ liệu JSON vào ô trên trước.'; return; }
+  let obj;
+  try { obj = JSON.parse(raw); } catch (e) { $('dataMsg').style.color = '#c8372d'; $('dataMsg').textContent = 'Dữ liệu không đúng định dạng JSON. Hãy kiểm tra lại khi copy.'; return; }
+  if (!obj || typeof obj !== 'object') { $('dataMsg').style.color = '#c8372d'; $('dataMsg').textContent = 'Dữ liệu không hợp lệ.'; return; }
+  const nextSave = parseMaybeJson(obj.nongtrai_hoiha ?? obj.save);
+  const nextFree = parseMaybeJson(obj.nongtrai_tudo ?? obj.free) ?? (typeof obj.coins === 'number' ? obj : null);
+  const nextAudio = parseMaybeJson(obj.nongtrai_audio ?? obj.audio);
+  let imported = [];
+  if (nextSave && typeof nextSave.unlocked === 'number') {
+    save = nextSave; writeSave(); imported.push(`màn ${save.unlocked + 1}`);
+  }
+  if (nextFree && typeof nextFree.coins === 'number') {
+    freeData = nextFree;
+    try { localStorage.setItem(FREE_KEY, JSON.stringify(freeData)); } catch (e) {}
+    if (isFree()) { newFree(freeData); S.paused = false; $('pauseBtn').textContent = 'Tạm dừng'; }
+    imported.push(`Nông trại của tôi (${nf(freeData.coins)} xu, cấp ${freeData.flv || 1})`);
+  }
+  if (nextAudio && typeof nextAudio.m === 'boolean') {
+    AU.musicOn = nextAudio.m; AU.sfxOn = !!nextAudio.s; saveAudio(); paintAudio();
+  }
+  if (!imported.length) {
+    $('dataMsg').style.color = '#c8372d';
+    $('dataMsg').textContent = 'Không tìm thấy dữ liệu game hợp lệ trong JSON này.';
+    return;
+  }
+  if (!S || !$('menu').hidden) showMenu();
+  toast('Đã nhập: ' + imported.join(' · '));
+  closeM('mData');
+};
 
