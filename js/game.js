@@ -18,11 +18,21 @@ function walk(o, tx, ty, sp, dt) {
 function updateFree(dt) {
   if (S.autoWild !== false) {
     S.nextBear -= dt;
-    if (S.nextBear <= 0) { S.nextBear = rnd(50, 100); if (S.animals.length >= 2) S.bearQ.push(S.t); }
+    if (S.nextBear <= 0) {
+      S.nextBear = WILD_INTERVAL;
+      const slots = Math.max(0, WILD_MAX - S.bears.length);
+      if (slots > 0 && S.animals.length > 0) {
+        const count = Math.min(slots, Math.random() < 0.5 ? 1 : 2);
+        const list = Array.from({ length: count }, () => (Math.random() < 0.5 ? 'sutu' : 'gau'));
+        list.forEach((kind, i) => spawnPredator(kind, i * 38, true));
+        const names = list.map(k => PRED[k].name).join(' và ');
+        toast(`${names} xông vào!` + (S.gd.some(g => g.st === 'post') ? ' Bảo vệ đang ra đánh!' : ' Bấm 5–7 lần để nhốt!'));
+      }
+    }
   }
   if (S.ex.cho) {
     const dog = S.dog, b = S.bears[0];
-    if (b) { if (walk(dog, b.x - 26, b.y + 10, 120, dt) < 12) { dog.cd = (dog.cd || 0) - dt; if (dog.cd <= 0) { dog.cd = 0.9; hitBear(b); } } }
+    if (b) { if (walk(dog, b.x - 26, b.y + 10, 120, dt) < 12) { dog.cd = (dog.cd || 0) - dt; if (dog.cd <= 0) { dog.cd = 0.9; hitBear(b, 1, '#8a5a2e'); } } }
     else walk(dog, dog.home[0], dog.home[1], 80, dt);
   }
   // guards: fight predators, get treated when hurt, and fetch water when the well runs low
@@ -43,7 +53,7 @@ function updateFree(dt) {
     for (const b of S.bears) { const d = dist(g.x, g.y, b.x, b.y); if (d < bd) { bd = d; tb = b; } }
     if (tb) {
       g.job = null;
-      if (walk(g, tb.x + (g.x < tb.x ? -30 : 30), tb.y + 6, GUARD.speed, dt) < 12) { g.cd -= dt; if (g.cd <= 0) { g.cd = GUARD.hit; hitBear(tb); } }
+      if (walk(g, tb.x + (g.x < tb.x ? -30 : 30), tb.y + 6, GUARD.speed, dt) < 12) { g.cd -= dt; if (g.cd <= 0) { g.cd = GUARD.hit; hitBear(tb, guardDmg(), '#1f4fa0'); } }
       continue;
     }
     if (S.hosp && g.hp < 40) { g.st = 'toHosp'; continue; } // patch up between fights
@@ -109,12 +119,13 @@ function update(dt) {
       if (a.dying > (chill() ? CHILL.starve : 8)) { S.animals.splice(i, 1); toast(`Một con ${d.name} đã chết đói!`); continue; }
     }
     if (a.pop > 0) a.pop -= dt;
+    a.hurt = Math.max(0, (a.hurt || 0) - dt);
     if (a.eat > 0) { a.eat -= dt; continue; }
     if (a.gx >= 0 && !(S.grass[a.gy][a.gx] >= 1)) a.gx = -1;
     if (a.hunger < 0.45 && a.gx < 0) { const g = findGrass(a); if (g) { a.gx = g[0]; a.gy = g[1]; a.tx = g[2]; a.ty = g[3]; } }
     const dd = dist(a.x, a.y, a.tx, a.ty);
     if (dd < 3) {
-      if (a.gx >= 0) { S.grass[a.gy][a.gx] = 0; a.gx = -1; a.hunger = Math.min(1, a.hunger + 0.55); a.eat = 0.7; continue; }
+      if (a.gx >= 0) { S.grass[a.gy][a.gx] = 0; a.gx = -1; a.hunger = Math.min(1, a.hunger + 0.55); if (a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + Math.max(2, Math.round(a.maxHp * 0.25))); a.eat = 0.7; continue; }
       if (a.wait > 0) a.wait -= dt;
       else { a.tx = rnd(PX0 + 24, PX1 - 24); a.ty = rnd(PY0 + 30, PY1 - 18); a.wait = rnd(0.3, 1.8); }
     } else walk(a, a.tx, a.ty, d.speed * (a.gx >= 0 ? 1.3 : 1), dt);
@@ -140,13 +151,28 @@ function update(dt) {
       }
       continue;
     }
+    // chase and attack the nearest animal using HP when no guard stands in the way
+    const prey = S.animals.slice().sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0];
+    if (prey) {
+      b.life = Math.max(b.life, 5);
+      if (walk(b, prey.x + (b.x < prey.x ? -26 : 26), prey.y, 48, dt) < 38) {
+        b.fight = true; b.cd -= dt;
+        if (b.cd <= 0) {
+          b.cd = 1; prey.hp -= b.dmg; prey.hurt = 0.25; sfx('thud');
+          S.fx.push({ t: 'img', img: 'collision', x: prey.x + rnd(-8, 8), y: prey.y - 10, life: 0.3, s: 32 });
+          S.fx.push({ t: 'txt', txt: '-' + b.dmg, x: prey.x, y: prey.y - 26, life: 0.75, c: '#c8372d' });
+          if (prey.hp <= 0) {
+            const idx = S.animals.indexOf(prey);
+            if (idx >= 0) S.animals.splice(idx, 1);
+            toast(`${PRED[b.kind || 'gau'].name} đã hạ gục một con ${ANIMALS[prey.k].name}!`);
+          }
+        }
+      } else b.fight = false;
+      continue;
+    }
     b.fight = false;
     if (b.life <= 0) { if (walk(b, PX1 + 100, b.y, 60, dt) < 30) S.bears.splice(i, 1); continue; }
     if (walk(b, b.tx, b.ty, 42, dt) < 4) { b.tx = rnd(PX0 + 30, PX1 - 30); b.ty = rnd(PY0 + 30, PY1 - 30); }
-    if (S.killCd <= 0) for (let j = 0; j < S.animals.length; j++) {
-      const a = S.animals[j];
-      if (dist(a.x, a.y, b.x, b.y) < 30) { S.animals.splice(j, 1); S.killCd = 4; toast(`${PRED[b.kind || 'gau'].name} đã bắt mất một con ${ANIMALS[a.k].name}!`); break; }
-    }
   }
   for (let i = S.fx.length - 1; i >= 0; i--) { const f = S.fx[i]; f.life -= dt; if (f.t === 'txt') f.y -= 30 * dt; if (f.vy) f.y += f.vy * dt; if (f.life <= 0) S.fx.splice(i, 1); }
   if (!isFree() && S.L.goals.every(g => goalVal(g) >= g.n)) win();

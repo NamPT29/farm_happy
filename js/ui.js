@@ -64,6 +64,7 @@ $('pickRows').addEventListener('click', e => {
 function renderHire() {
   const n = S.hire || 0, c = HIRE.cost[n], sl = S.hireSpd || 0, sc = HIRE.speedCost[sl];
   const g = S.guard || 0, gc = GUARD.cost[g];
+  const glv = guardLv(), gdc = GUARD.dmgCost[glv - 1];
   const names = ['Đi bộ', 'Đi nhanh', 'Chạy'];
   let html = `<h3>Người nhặt đồ</h3><p style="margin:0">Tự đi lượm sản phẩm rơi trên đất và mang vào kho. Mỗi người nhặt một món khác nhau, càng đông càng nhanh.</p>`;
   html += `<div class="row"><img class="ic" src="img/farmer.png" alt=""><span class="nm">Đang có ${n}/${HIRE.cost.length} người<br><small>${n ? 'Tốc độ: ' + names[sl] : 'Chưa thuê ai'}</small></span>`
@@ -71,10 +72,12 @@ function renderHire() {
     + (c != null ? `<button class="btn g" data-hire="wk" ${S.coins < c ? 'disabled' : ''}>Thuê thêm · ${nf(c)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
   if (n) html += `<div class="row"><img class="ic" src="img/dashing-away.png" alt=""><span class="nm">Tốc độ nhặt: ${names[sl]}<br><small>${sc != null ? 'Lên: ' + names[sl + 1] : 'Nhanh nhất rồi'}</small></span>`
     + (sc != null ? `<button class="btn g" data-hire="spd" ${S.coins < sc ? 'disabled' : ''}>${nf(sc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
-  html += `<h3>Bảo vệ diệt gấu</h3><p style="margin:0">Khi gấu xuất hiện, bảo vệ lao tới đánh cho tới khi gấu bị nhốt vào lồng (bạn chỉ việc nhặt lồng đi bán). Không có gấu thì họ đứng gác ở góc đồng cỏ.</p>`;
-  html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Đang có ${g}/${GUARD.cost.length} bảo vệ</span>`
+  html += `<h3>Bảo vệ diệt thú rừng</h3><p style="margin:0">Khi gấu/sư tử xuất hiện, bảo vệ lao tới đánh cho tới khi thú bị nhốt vào lồng. Sát thương lv1 là ${GUARD.dmgBase} và <b>x2 mỗi cấp</b>. Không có thú rừng thì họ đứng gác ở góc đồng cỏ.</p>`;
+  html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Đang có ${g}/${GUARD.cost.length} bảo vệ<br><small>Cấp ${glv} · ${guardDmg(glv)} dame/đòn</small></span>`
     + (g ? `<button class="btn s" data-fire="gd">Cho nghỉ 1 · +${nf(GUARD.cost[g - 1] * REFUND)}</button>` : '')
     + (gc != null ? `<button class="btn g" data-hire="gd" ${S.coins < gc ? 'disabled' : ''}>Thuê thêm · ${nf(gc)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
+  html += `<div class="row"><img class="ic" src="img/crossed-swords.png" alt=""><span class="nm">Nâng cấp dame bảo vệ: Cấp ${glv} (${guardDmg(glv)} dame)<br><small>${gdc != null ? `Lên cấp ${glv + 1}: ${guardDmg(glv + 1)} dame/đòn (x2)` : 'Mạnh nhất rồi'}</small></span>`
+    + (gdc != null ? `<button class="btn g" data-hire="gdDmg" ${S.coins < gdc ? 'disabled' : ''}>${nf(gdc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
   html += `<p style="margin:8px 0 0"><small>Cho nghỉ việc sẽ được hoàn lại ${REFUND * 100}% tiền thuê của người đó.</small></p>`;
   $('hireRows').innerHTML = html;
 }
@@ -84,6 +87,7 @@ $('hireRows').addEventListener('click', e => {
     const k = h.dataset.hire;
     if (k === 'wk') { const c = HIRE.cost[S.hire || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hire = (S.hire || 0) + 1; toast(`Đã thuê người nhặt đồ thứ ${S.hire}!`); }
     else if (k === 'spd') { const c = HIRE.speedCost[S.hireSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hireSpd = (S.hireSpd || 0) + 1; toast('Người nhặt đồ đã nhanh hơn!'); }
+    else if (k === 'gdDmg') { const glv = guardLv(), c = GUARD.dmgCost[glv - 1]; if (c == null || S.coins < c) return; S.coins -= c; S.guardLv = glv + 1; toast(`Bảo vệ lên cấp ${S.guardLv}! Dame tăng thành ${guardDmg()}!`); }
     else { const c = GUARD.cost[S.guard || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.guard = (S.guard || 0) + 1; toast(`Đã thuê bảo vệ thứ ${S.guard}!`); }
     sfx('up');
   } else if (f) {
@@ -118,9 +122,9 @@ function renderWild() {
   const full = S.bears.length >= WILD_MAX;
   let html = '';
   if (!S.guard) {
-    html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Chưa có bảo vệ nào<br><small>Thuê bảo vệ để tự ra đánh thú rừng, hoặc bạn tự bấm vào thú.</small></span><button class="btn g" id="wildHire">Thuê bảo vệ</button></div>`;
+    html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Chưa có bảo vệ nào<br><small>Thuê bảo vệ để tự ra đánh thú rừng (${guardDmg()} dame ở cấp 1, x2 mỗi cấp), hoặc tự bấm 5–7 lần.</small></span><button class="btn g" id="wildHire">Thuê bảo vệ</button></div>`;
   } else {
-    html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Bảo vệ: ${ready}/${S.guard} đang gác${busy ? ` (${busy} đang nghỉ/chữa thương)` : ''}<br><small>Thú rừng trên sân: ${S.bears.length}/${WILD_MAX}</small></span></div>`;
+    html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Bảo vệ: ${ready}/${S.guard} đang gác · Cấp ${guardLv()} (${guardDmg()} dame)${busy ? ` (${busy} đang nghỉ/chữa thương)` : ''}<br><small>Thú rừng trên sân: ${S.bears.length}/${WILD_MAX}</small></span></div>`;
   }
   html += '<h3>Thả thú rừng ngay</h3>';
   for (const k of ['gau', 'sutu']) {
@@ -129,7 +133,7 @@ function renderWild() {
   }
   html += `<div class="row"><img class="ic" src="img/crossed-swords.png" alt=""><span class="nm">Đợt thú rừng (2 Gấu + 1 Sư tử)<br><small>Thả cả đợt để bảo vệ hợp sức chiến đấu</small></span><button class="btn" data-spawn="wave" ${S.bears.length + 1 > WILD_MAX ? 'disabled' : ''}>Gọi cả đợt</button></div>`;
   html += '<h3>Tự động</h3>';
-  html += `<div class="row"><img class="ic" src="img/bear.png" alt=""><span class="nm">Thú rừng tự xuất hiện: <b>${autoOn ? 'Bật' : 'Tắt'}</b><br><small>${autoOn ? `Đợt tiếp theo sau khoảng ${Math.max(1, Math.ceil(S.nextBear))} giây (khi có từ 2 vật nuôi)` : 'Chỉ xuất hiện khi bạn tự gọi'}</small></span><button class="btn ${autoOn ? 's' : 'g'}" id="wildAuto">${autoOn ? 'Tắt tự động' : 'Bật tự động'}</button></div>`;
+  html += `<div class="row"><img class="ic" src="img/bear.png" alt=""><span class="nm">Thú rừng tự xuất hiện: <b>${autoOn ? 'Bật' : 'Tắt'}</b><br><small>${autoOn ? `Mỗi ${WILD_INTERVAL} giây ra 1–2 con (còn ${Math.max(1, Math.ceil(S.nextBear))} giây)` : 'Chỉ xuất hiện khi bạn tự gọi'}</small></span><button class="btn ${autoOn ? 's' : 'g'}" id="wildAuto">${autoOn ? 'Tắt tự động' : 'Bật tự động'}</button></div>`;
   $('wildRows').innerHTML = html;
 }
 $('wildRows').addEventListener('click', e => {
@@ -137,7 +141,7 @@ $('wildRows').addEventListener('click', e => {
   if (e.target.closest('#wildHire')) { closeM('mWild'); renderHire(); openM('mHire'); return; }
   if (e.target.closest('#wildAuto')) {
     S.autoWild = !(S.autoWild !== false);
-    if (S.autoWild && S.nextBear <= 0) S.nextBear = rnd(50, 100);
+    if (S.autoWild && S.nextBear <= 0) S.nextBear = WILD_INTERVAL;
     toast(S.autoWild ? 'Đã bật tự động ra thú rừng' : 'Đã tắt tự động ra thú rừng');
     saveFree(); renderWild(); return;
   }

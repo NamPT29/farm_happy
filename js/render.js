@@ -207,17 +207,24 @@ function drawAnimal(a) {
   const fly = d.fly ? 14 + Math.sin(S.t * 6 + a.seed) * 4 : 0;
   const sq = (a.pop > 0 ? 1 - Math.sin(a.pop / 0.3 * Math.PI) * 0.15 : 1) + (moving ? Math.sin(ph * 2) * 0.03 : Math.sin(S.t * 2 + a.seed) * 0.015);
   shadow(a.x, a.y + s * 0.42, s * (d.fly ? 0.22 : 0.34), s * 0.09, d.fly ? 0.15 : 0.25);
-  if (a.dying > 0 && Math.floor(S.t * 6) % 2) ctx.globalAlpha = 0.4;
+  if ((a.dying > 0 && Math.floor(S.t * 6) % 2) || a.hurt > 0) ctx.globalAlpha = a.hurt > 0 ? 0.55 : 0.4;
   const flip = a.dirR !== !!d.right;
   ctx.save(); ctx.translate(a.x, a.y + s * 0.45 - hop - fly);
   if (flip) ctx.scale(-1, 1);
   if (a.eat > 0) ctx.rotate(-0.18 - Math.abs(Math.sin(a.eat * 18)) * 0.12);
   const i = IM[d.img]; if (i.complete && i.naturalWidth) ctx.drawImage(i, -s / 2, -s * sq, s, s * sq);
   ctx.restore(); ctx.globalAlpha = 1;
+  let barY = a.y + s * 0.5 + 2;
+  if (a.hp < a.maxHp) {
+    const ratio = Math.max(0, a.hp / a.maxHp);
+    bar(a.x - 18, barY, 36, ratio, ratio > 0.5 ? '#3fae4a' : ratio > 0.25 ? '#ffb300' : '#e53935');
+    label(`${Math.max(0, Math.round(a.hp))}/${a.maxHp}`, a.x, barY + 12, 10, '#c8372d');
+    barY += 19;
+  }
   if (a.hunger < 0.35) {
     const bx = a.x + s * 0.42, byy = a.y - s * 0.55 - fly + Math.sin(S.t * 3 + a.seed) * 2;
     spr('thought-balloon', bx, byy, 34); spr('herb', bx + 1, byy - 2, 18);
-    bar(a.x - 18, a.y + s * 0.5 + 2, 36, a.hunger / 0.35, a.hunger > 0.15 ? '#ffb300' : '#e53935');
+    bar(a.x - 18, barY, 36, a.hunger / 0.35, a.hunger > 0.15 ? '#ffb300' : '#e53935');
   }
 }
 function drawBear(b) {

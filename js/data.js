@@ -21,12 +21,12 @@ const itemLife = () => chill() ? CHILL.life : ITEM_LIFE_LV;
 const prodTime = d => d.time * (chill() ? CHILL.prod : 1);
 // lv = farm level needed to buy it (free farm); production times include +2 s to keep things calm
 const ANIMALS = {
-  ga:  { name: 'Gà',      img: 'chicken',  price: 100,  prod: 'trung', time: 10, speed: 45, decay: 1 / 20, size: 46, lv: 1 },
-  vit: { name: 'Vịt',     img: 'duck',     price: 300,  prod: 'long',  time: 11, speed: 50, decay: 1 / 20, size: 46, lv: 1 },
-  cuu: { name: 'Cừu',     img: 'ewe',      price: 500,  prod: 'len',   time: 14, speed: 35, decay: 1 / 24, size: 54, lv: 2 },
-  ong: { name: 'Đàn ong', img: 'honeybee', price: 1200, prod: 'mat',   time: 12, speed: 75, decay: 1 / 30, size: 38, right: true, fly: true, lv: 2 },
-  bo:  { name: 'Bò',      img: 'cow',      price: 1500, prod: 'sua',   time: 17, speed: 30, decay: 1 / 26, size: 64, lv: 3 },
-  heo: { name: 'Heo',     img: 'pig',      price: 2500, prod: 'thit',  time: 18, speed: 28, decay: 1 / 24, size: 58, lv: 3 },
+  ga:  { name: 'Gà',      img: 'chicken',  price: 100,  prod: 'trung', time: 10, speed: 45, decay: 1 / 20, size: 46, lv: 1, hp: 10 },
+  vit: { name: 'Vịt',     img: 'duck',     price: 300,  prod: 'long',  time: 11, speed: 50, decay: 1 / 20, size: 46, lv: 1, hp: 20 },
+  cuu: { name: 'Cừu',     img: 'ewe',      price: 500,  prod: 'len',   time: 14, speed: 35, decay: 1 / 24, size: 54, lv: 2, hp: 30 },
+  ong: { name: 'Đàn ong', img: 'honeybee', price: 1200, prod: 'mat',   time: 12, speed: 75, decay: 1 / 30, size: 38, right: true, fly: true, lv: 2, hp: 40 },
+  bo:  { name: 'Bò',      img: 'cow',      price: 1500, prod: 'sua',   time: 17, speed: 30, decay: 1 / 26, size: 64, lv: 3, hp: 50 },
+  heo: { name: 'Heo',     img: 'pig',      price: 2500, prod: 'thit',  time: 18, speed: 28, decay: 1 / 24, size: 58, lv: 3, hp: 60 },
 };
 const ITEMS = {
   trung:   { name: 'Trứng',       img: 'egg',           sell: 10 },
@@ -97,15 +97,19 @@ const VEHICLES = [
 ];
 // hired helpers who walk around and pick up goods into the warehouse
 const HIRE = { cost: [1500, 4000, 9000, 18000], speed: [100, 140, 190], speedCost: [3000, 8000] };
-// guards rush at bears and beat them into a cage; letting staff go refunds half their hiring fee
-const GUARD = { cost: [3000, 8000, 20000], hit: 0.45, speed: 150 };
+// guards rush at bears and beat them into a cage; damage starts at 2 (lv1) and doubles each level
+const GUARD = { cost: [3000, 8000, 20000], hit: 0.45, speed: 150, dmgBase: 2, dmgCost: [2000, 5000, 12000, 30000] };
+const guardLv = () => Math.max(1, (S && S.guardLv) || 1);
+const guardDmg = (lv = guardLv()) => GUARD.dmgBase * (2 ** (lv - 1));
 const REFUND = 0.5;
 // predators of the free farm; they fight the guards before going for the animals
 const PRED = {
-  gau:  { name: 'Gấu',   img: 'bear', hp: 10, dmg: 1, size: 62 },
-  sutu: { name: 'Sư tử', img: 'lion', hp: 20, dmg: 2, size: 66 },
+  gau:  { name: 'Gấu',   img: 'bear', hp: 20, dmg: 1, size: 62 },
+  sutu: { name: 'Sư tử', img: 'lion', hp: 30, dmg: 2, size: 66 },
 };
-const GUARD_HP = 100, WILD_MAX = 8;
+// player click kills a bear (20 HP) in 5-7 hits (3-4 dmg) and a lion (30 HP) in 5-6 hits (5-6 dmg)
+const playerClickDmg = b => (b.kind === 'sutu' ? 5 : 3) + (Math.random() < 0.5 ? 0 : 1);
+const GUARD_HP = 100, WILD_MAX = 12, WILD_INTERVAL = 15;
 // hospital heals knocked-out or hurt guards; levels heal faster
 const HOSP = { x: 16, y: 172, w: 144, h: 96, build: 5000, heal: [40, 25, 12], up: [6000, 15000] };
 const EXTRAS = [

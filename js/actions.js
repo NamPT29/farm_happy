@@ -57,9 +57,10 @@ function spawnPredator(kind, xOff = 0, quiet = false) {
     need: isFree() ? P.hp : 5 + Math.floor(S.lv / 3), dmg: P.dmg, life: 28, shake: 0, cd: 1 });
   if (!quiet) toast(`${P.name} xuất hiện!` + (isFree() && S.gd.some(g => g.st === 'post') ? ' Bảo vệ đang ra đánh!' : ' Bấm liên tục để nhốt nó!'));
 }
-function hitBear(b, dmg = 1) {
+function hitBear(b, dmg = 1, txtColor = '#c8372d') {
   b.hits += dmg; b.shake = 0.2; sfx('thud');
   S.fx.push({ t: 'img', img: 'collision', x: b.x + rnd(-14, 14), y: b.y - 16 + rnd(-10, 10), life: 0.35, s: 44 });
+  if (isFree()) S.fx.push({ t: 'txt', txt: '-' + dmg, x: b.x + rnd(-10, 10), y: b.y - 34, life: 0.7, c: txtColor });
   if (b.hits >= b.need) {
     const k = b.kind || 'gau';
     S.bears.splice(S.bears.indexOf(b), 1);
@@ -138,7 +139,7 @@ addEventListener('keydown', e => {
 function clickAt(x, y) {
   if (!S || S.paused || S.done) return;
   for (let i = S.items.length - 1; i >= 0; i--) { const it = S.items[i]; if (dist(x, y, it.x, it.y) < 28) { collect(it); return; } }
-  for (const b of S.bears) if (dist(x, y, b.x, b.y) < 40) { hitBear(b); return; }
+  for (const b of S.bears) if (dist(x, y, b.x, b.y) < 40) { hitBear(b, isFree() ? playerClickDmg(b) : 1, '#ff9800'); return; }
   if (isFree()) for (const id in S.bld) { const b = BUILD[id]; if (b.x != null && blv(S.bld[id]) < BLV.max && dist(x, y, b.x + 18, by(b) + 18) < 20) { openBld(id); return; } }
   for (const sl of SLOTS) if (x > sl.x && x < sl.x + BW && y > sl.y && y < sl.y + BH) { const id = S.slot[sl.key]; if (id) clickBuilding(id); else if (isFree()) openPick(sl.key); return; }
   if (SIGN.on && x > SIGN.x && x < SIGN.x + SIGN.w && y > SIGN.y && y < SIGN.y + SIGN.h) { buyUp('dat'); return; }

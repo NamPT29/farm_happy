@@ -13,10 +13,10 @@ function freeSnap() {
   return {
     coins: S.coins, t: S.t, water: S.water, house: S.house, up: S.up, veh: S.veh, ex: S.ex, wh: S.wh, got: S.got,
     bld: Object.fromEntries(Object.keys(S.bld).map(k => [k, { busy: 0, lv: blv(S.bld[k]) }])), slot: S.slot, flv: S.flv,
-    animals: S.animals.map(a => ({ k: a.k, x: a.x, y: a.y, hunger: Math.max(0.3, a.hunger), prog: a.prog })),
+    animals: S.animals.map(a => ({ k: a.k, x: a.x, y: a.y, hunger: Math.max(0.3, a.hunger), prog: a.prog, hp: Math.round(a.hp) })),
     items: S.items.filter(i => !ITEMS[i.k].size).map(i => ({ k: i.k, x: i.x, y: i.y, life: i.life })),
     truck: { away: S.truck.away, value: S.truck.value, total: S.truck.total },
-    grass: S.grass, nextBear: S.nextBear, autoWild: S.autoWild !== false, hire: S.hire, hireSpd: S.hireSpd, guard: S.guard, gdHp: S.gd.map(g => Math.round(g.hp)), hosp: S.hosp,
+    grass: S.grass, nextBear: S.nextBear, autoWild: S.autoWild !== false, hire: S.hire, hireSpd: S.hireSpd, guard: S.guard, guardLv: S.guardLv || 1, gdHp: S.gd.map(g => Math.round(g.hp)), hosp: S.hosp,
   };
 }
 function saveFree() {
@@ -82,11 +82,13 @@ function newLevel(i) {
 }
 function newFree(d) {
   S = baseState('free', FREE_L); S.lv = -1;
-  Object.assign(S, { nextBear: 150, autoWild: true, dog: { x: 430, y: WH.y + 84 }, wk: [], hire: 0, hireSpd: 0, gd: [], guard: 0, gdHp: [], hosp: 0, saveT: 3 });
+  Object.assign(S, { nextBear: WILD_INTERVAL, autoWild: true, dog: { x: 430, y: WH.y + 84 }, wk: [], hire: 0, hireSpd: 0, gd: [], guard: 0, guardLv: 1, gdHp: [], hosp: 0, saveT: 3 });
   if (d) {
     if (Array.isArray(d.gdHp)) S.gdHp = d.gdHp;
     if (typeof d.autoWild === 'boolean') S.autoWild = d.autoWild;
+    if (typeof d.guardLv === 'number') S.guardLv = Math.max(1, Math.min(GUARD.dmgCost.length + 1, Math.round(d.guardLv)));
     for (const k of ['coins', 't', 'water', 'house', 'nextBear', 'flv', 'hire', 'hireSpd', 'guard', 'hosp']) if (typeof d[k] === 'number') S[k] = d[k];
+    if (S.nextBear > WILD_INTERVAL) S.nextBear = WILD_INTERVAL;
     if (d.ex && d.ex.nguoilam && !d.hire) S.hire = 1; // the old single helper becomes the first hire
     for (const k of ['veh', 'ex', 'wh', 'got', 'bld', 'slot']) if (d[k]) S[k] = d[k];
     // older saves: factories had fixed plots, and there was no farm level yet
@@ -96,7 +98,7 @@ function newFree(d) {
     S.up = Object.assign(S.up, d.up || {});
     if (Array.isArray(d.grass)) S.grass = d.grass;
     layout();
-    (d.animals || []).forEach(a => { if (ANIMALS[a.k]) S.animals.push(mkAnimal(a.k, Math.min(a.x, PX1 - 20), Math.min(a.y, PY1 - 15), a.hunger, a.prog)); });
+    (d.animals || []).forEach(a => { if (ANIMALS[a.k]) S.animals.push(mkAnimal(a.k, Math.min(a.x, PX1 - 20), Math.min(a.y, PY1 - 15), a.hunger, a.prog, typeof a.hp === 'number' ? a.hp : undefined)); });
     (d.items || []).forEach(i => { if (ITEMS[i.k]) S.items.push({ k: i.k, x: i.x, y: i.y, life: Math.min(itemLife(), i.life), born: rnd(0, 3) }); });
     if (d.truck) S.truck = { away: d.truck.away || 0, value: d.truck.value || 0, total: d.truck.total || 10, load: {} };
   } else {
@@ -107,8 +109,9 @@ function newFree(d) {
   }
   buildShop(); updateHud();
 }
-function mkAnimal(k, x, y, hunger = 1, prog = rnd(0, 3)) {
-  return { k, x, y, tx: x, ty: y, hunger, prog, dying: 0, wait: 0, eat: 0, gx: -1, gy: -1, seed: rnd(0, 6), dirR: Math.random() < 0.5 };
+function mkAnimal(k, x, y, hunger = 1, prog = rnd(0, 3), hp) {
+  const maxHp = ANIMALS[k].hp;
+  return { k, x, y, tx: x, ty: y, hunger, prog, hp: typeof hp === 'number' ? Math.max(1, Math.min(maxHp, hp)) : maxHp, maxHp, hurt: 0, dying: 0, wait: 0, eat: 0, gx: -1, gy: -1, seed: rnd(0, 6), dirR: Math.random() < 0.5 };
 }
 function spawnAnimal(k) {
   const a = mkAnimal(k, rnd(PX0 + 40, PX1 - 40), rnd(PY0 + 40, PY1 - 30));
@@ -121,7 +124,7 @@ function farmValue() {
   let v = HOUSES.slice(0, S.house + 1).reduce((s, h) => s + h.price, 0);
   for (const x of VEHICLES) if (S.veh[x.id]) v += x.price;
   for (const x of EXTRAS) if (S.ex[x.id]) v += x.price;
-  v += HIRE.cost.slice(0, S.hire || 0).reduce((a, c) => a + c, 0) + HIRE.speedCost.slice(0, S.hireSpd || 0).reduce((a, c) => a + c, 0) + GUARD.cost.slice(0, S.guard || 0).reduce((a, c) => a + c, 0) + (S.hosp ? HOSP.build + HOSP.up.slice(0, S.hosp - 1).reduce((a, c) => a + c, 0) : 0);
+  v += HIRE.cost.slice(0, S.hire || 0).reduce((a, c) => a + c, 0) + HIRE.speedCost.slice(0, S.hireSpd || 0).reduce((a, c) => a + c, 0) + GUARD.cost.slice(0, S.guard || 0).reduce((a, c) => a + c, 0) + GUARD.dmgCost.slice(0, (S.guardLv || 1) - 1).reduce((a, c) => a + c, 0) + (S.hosp ? HOSP.build + HOSP.up.slice(0, S.hosp - 1).reduce((a, c) => a + c, 0) : 0);
   for (const k in S.bld) { v += BUILD[k].price; for (let l = 1; l < blv(S.bld[k]); l++) v += Math.round(BUILD[k].price * BLV.cost[l - 1]); }
   v += FLV_COST.slice(0, S.flv).reduce((a, c) => a + c, 0);
   for (const k in UPG) v += UPG[k].cost.slice(0, S.up[k] || 0).reduce((s, c) => s + c, 0);
