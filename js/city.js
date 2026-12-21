@@ -852,6 +852,11 @@ function cDraw(dt) {
     if (f.t === 'txt') cText(c, f.txt, f.x, f.y, 17, f.c); else spr(f.img, f.x, f.y, f.s, false, c);
     c.globalAlpha = 1;
   }
+  if (cdrag && cdrag.box) {
+    const { x0, y0, x1, y1 } = cdrag;
+    c.fillStyle = '#ffd54a22'; c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    c.strokeStyle = '#ffd54a'; c.lineWidth = 2 / CSC; c.setLineDash([8 / CSC, 5 / CSC]); c.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); c.setLineDash([]);
+  }
   // minimap
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const [mx, my] = miniPos(cw, ch);
@@ -862,7 +867,7 @@ function cDraw(dt) {
   const [va, vb] = toMini(ccx, ccy), [vc, vd] = toMini(ccx + vw, ccy + vh);
   c.strokeStyle = '#fff6df'; c.lineWidth = 1.5; c.strokeRect(mx + va, my + vb, vc - va, vd - vb);
   const sel = UN.filter(u => u.sel).length;
-  if (sel) cText(c, `Đã chọn ${sel} quân · bấm đất để đi, bấm giặc hoặc thành giặc để đánh · Esc bỏ chọn`, cw / 2, 22, 15, '#ffd54a');
+  if (sel) cText(c, `Đã chọn ${sel} quân · bấm đất để đi, bấm giặc hoặc thành giặc để đánh · Ctrl+kéo khoanh chọn · Esc bỏ chọn`, cw / 2, 22, 15, '#ffd54a');
   else if (cMode === 'build' && cSel) cText(c, `Đang xây ${CB[cSel].name} · bấm lại nút, Esc hoặc chuột phải để thôi`, cw / 2, 22, 15, '#ffd54a');
   else if (cMode === 'del') cText(c, 'Đang phá dỡ · bấm lại nút, Esc hoặc chuột phải để thôi', cw / 2, 22, 15, '#ffb3ab');
 }
@@ -898,6 +903,8 @@ ccv.addEventListener('pointerdown', e => {
   ccv.setPointerCapture(e.pointerId);
   const [, , sx, sy] = cWorld(e), m = inMini(sx, sy);
   if (m) { cLook(...m); cdrag = { mini: true }; return; }
+  // Ctrl (or ⌘) + drag: draw a box to select your troops inside it
+  if (e.ctrlKey || e.metaKey) { const [wx, wy] = cWorld(e); cdrag = { box: true, add: e.shiftKey, x0: wx, y0: wy, x1: wx, y1: wy }; return; }
   cdrag = { sx: e.clientX, sy: e.clientY, cx: ccx, cy: ccy, moved: false };
 });
 ccv.addEventListener('pointermove', e => {
@@ -905,10 +912,11 @@ ccv.addEventListener('pointermove', e => {
   const t = tileOf(wx, wy); cHover = ter(...t) ? t : null;
   if (!cdrag) return;
   if (cdrag.mini) { const m = inMini(sx, sy); if (m) cLook(...m); return; }
+  if (cdrag.box) { cdrag.x1 = wx; cdrag.y1 = wy; return; }
   if (Math.hypot(e.clientX - cdrag.sx, e.clientY - cdrag.sy) > 8) cdrag.moved = true;
   if (cdrag.moved) cCam(cdrag.cx - (e.clientX - cdrag.sx) / CSC, cdrag.cy - (e.clientY - cdrag.sy) / CSC);
 });
-ccv.addEventListener('pointerup', e => { const d = cdrag; cdrag = null; if (!d || d.mini || d.moved) return; const [wx, wy] = cWorld(e); cityClick(wx, wy); });
+ccv.addEventListener('pointerup', e => { const d = cdrag; cdrag = null; if (d && d.box) { boxSelect(d); return; } if (!d || d.mini || d.moved) return; const [wx, wy] = cWorld(e); cityClick(wx, wy); });
 ccv.addEventListener('pointerleave', () => { cHover = null; });
 ccv.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) cCam(ccx + e.deltaY, ccy); else cZoomBy(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
 addEventListener('keydown', e => {
@@ -919,6 +927,16 @@ addEventListener('keydown', e => {
 // Esc or right click: drop the building in hand, leave delete/rally mode, deselect troops
 function cCancel() { for (const u of UN) u.sel = false; cSel = null; cMode = 'build'; cSideKey = ''; cHud(); }
 ccv.addEventListener('contextmenu', e => { e.preventDefault(); cCancel(); });
+function boxSelect(d) {
+  const xa = Math.min(d.x0, d.x1), xb = Math.max(d.x0, d.x1), ya = Math.min(d.y0, d.y1), yb = Math.max(d.y0, d.y1);
+  const small = xb - xa < 8 && yb - ya < 8;
+  const hit = myUnits().filter(u => { const cy = u.y - EU[u.k].size * 0.4; return small ? Math.hypot(u.x - d.x0, cy - d.y0) < 30 : u.x >= xa && u.x <= xb && cy >= ya - 20 && cy <= yb + 20; });
+  if (small) { for (const u of hit.slice(0, 1)) u.sel = !u.sel; return; }
+  if (!d.add) for (const u of UN) u.sel = false;
+  for (const u of hit) u.sel = true;
+  cSel = null; cMode = 'build'; cSideKey = '';
+  toast(hit.length ? `Đã chọn ${myUnits().filter(u => u.sel).length} quân trong vùng` : 'Không có quân ta trong vùng này');
+}
 function selectAll() { const m = myUnits(); const on = !m.every(u => u.sel); for (const u of m) u.sel = on; if (!m.length) toast('Chưa có quân. Xây Doanh trại rồi bấm vào để tuyển lính.'); }
 function cityClick(wx, wy) {
   const sel0 = myUnits().filter(u => u.sel), gsel = new Set(sel0.filter(u => u.k === 'tuong').map(u => u.id));

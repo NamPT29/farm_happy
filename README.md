@@ -28,7 +28,7 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Map 2 (Đế chế) và Map 3 tạm ẩn để làm lại sau. Map 4 mở bằng 20.000 xu sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa).
 - Bản đồ lớn 72x72 ô (gấp đôi bản cũ, vùng cũ nằm ở góc dưới trái, save cũ tự chuyển), 12 đạo quân giặc chiếm giữ 12 vùng. Đánh chiếm thành giặc thì được xây ở vùng đó.
 - Xây Doanh trại, Trường bắn, Chuồng ngựa, Trại voi rồi bấm vào để tuyển lính (giá đắt, trả lương mỗi phút, quân số tối đa theo số dân). Tháp canh tự bắn giặc, Lò rèn tăng sức đánh.
-- Chọn quân (phím A / nút "Chọn toàn quân"), bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Esc bỏ chọn.
+- Chọn quân (phím A / nút "Chọn toàn quân", hoặc giữ Ctrl rồi kéo chuột khoanh vùng; thêm Shift để chọn thêm), bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Esc bỏ chọn.
 - Giặc hồi quân, tự sửa thành và định kỳ kéo quân đến đốt phá nhà cửa; nhà bị phá phải sửa.
 - Mỗi nhà lính có nút Tự động xuất quân (bật/tắt riêng): tự luyện lính luân phiên, luôn giữ lại 10.000 xu.
 - Nếu nhà không có quân giữ, giặc đứng trong vòng quanh Tòa thị chính 25 giây sẽ cướp 20% xu (tối đa 300.000) và đốt Tòa thị chính.
