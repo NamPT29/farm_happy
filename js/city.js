@@ -245,14 +245,26 @@ function takeCamp(ci) {
 }
 function nearestFoe(u, range) {
   if (peace()) return null;
-  let best = null, bd = range;
-  for (const o of UN) { if (o.team === u.team || o.hp <= 0) continue; const d = Math.hypot(o.x - u.x, (o.y - u.y) * 1.4); if (d < bd) { bd = d; best = o; } }
+  // enemy soldiers pick the targets they are strong against (spearmen go for horses, swordsmen for archers...)
+  const vs = u.team < 0 && EU[u.k].vs;
+  let best = null, bw = 1e9;
+  for (const o of UN) {
+    if (o.team === u.team || o.hp <= 0) continue;
+    const d = Math.hypot(o.x - u.x, (o.y - u.y) * 1.4); if (d >= range) continue;
+    const w = vs && vs[o.k] ? d / vs[o.k] : d;
+    if (w < bw) { bw = w; best = o; }
+  }
   return best;
 }
-function nearestBuilding(u) {
-  let best = null, bd = 1e9;
-  for (const b of CT.b) { if (b.ruin || CB[b.k].hp === 0 || !owned(b.i, b.j)) continue; const [x, y] = isoXY(b.i, b.j), d = Math.hypot(x - u.x, (y - u.y) * 1.4); if (d < bd) { bd = d; best = b; } }
-  return best;
+// enemy goal: burn every house first, the town hall (your "thành") last. zone: only buildings in that region
+function nearestBuilding(u, zone) {
+  let best = null, bd = 1e9, hall = null;
+  for (const b of CT.b) {
+    if (b.ruin || CB[b.k].hp === 0 || !owned(b.i, b.j) || (zone != null && ZONE[b.i][b.j] !== zone)) continue;
+    if (b.k === 'toathi') { hall = b; continue; }
+    const [x, y] = isoXY(b.i, b.j), d = Math.hypot(x - u.x, (y - u.y) * 1.4); if (d < bd) { bd = d; best = b; }
+  }
+  return best || hall;
 }
 function stepTo(u, tx, ty, dt) {
   const d = Math.hypot(tx - u.x, ty - u.y); if (d < 3) { u.moving = false; return 0; }
@@ -332,11 +344,17 @@ function stepUnit(u, dt) {
     stepTo(u, foe.x, foe.y, dt); return;
   }
   if (u.team < 0 && u.raid) {
-    const b = nearestBuilding(u, u.camp);
+    const b = nearestBuilding(u);
     if (!b) { u.raid = false; return; }
     const [bx, by] = isoXY(b.i, b.j);
     if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitBuilding(u, b, u.atk * (u.vsB || 1)));
     stepTo(u, bx, by, dt); return;
+  }
+  // troops sent to retake a fortress first burn your buildings in that region, then take the fortress
+  if (u.team < 0 && u.rebel != null) {
+    if ((u.bT = (u.bT || 0) - dt) <= 0 || (u.bt && u.bt.ruin)) { u.bT = 1; u.bt = nearestBuilding(u, u.rebel); }
+    const b = u.bt;
+    if (b && !b.ruin) { const [bx, by] = isoXY(b.i, b.j); if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitBuilding(u, b, u.atk * (u.vsB || 1))); stepTo(u, bx, by, dt); return; }
   }
   stepTo(u, ...u.post, dt);
 }
@@ -594,6 +612,31 @@ function fortClick(e, ci) {
   if (e.target.closest('#asKeep')) { startAssault(ci, true); closeM('mCB'); return; }
   if (e.target.closest('#asStop')) { stopAssault('Đã dừng tổng tiến quân'); openFort(ci); }
 }
+// ---- enemy war council: every so often the enemy looks for your worst-defended fortress and sends
+// troops from its nearest living camp to take it back (they hold the flag 25 s like rebels do)
+function fortDefense(ci) {
+  const [x, y] = fortXY(ci), st = CT.camps[ci];
+  const men = UN.filter(u => u.team > 0 && u.hp > 0 && Math.hypot(u.x - x, (u.y - y) * 1.4) < GUARD_R * 1.4).reduce((s, u) => s + (u.k === 'tuong' ? 8 : u.k === 'tky' ? 4 : u.k === 'voi' || u.k === 'ky' ? 3 : 1), 0);
+  return men + (st.tru ? 3 * st.tru.lv : 0);
+}
+function enemyCouncil() {
+  const taken = CAMPS.map((_, i) => i).filter(i => !fortAlive(i)), live = CAMPS.map((_, i) => i).filter(fortAlive);
+  if (!taken.length || !live.length) return false;
+  // forts already under attack by the enemy are left alone
+  const busy = new Set(UN.filter(u => u.rebel != null).map(u => u.rebel));
+  const cands = taken.filter(ci => !busy.has(ci)).map(ci => ({ ci, def: fortDefense(ci) })).sort((a, b) => a.def - b.def);
+  if (!cands.length) return false;
+  const { ci, def } = cands[0], [tx, ty] = fortXY(ci);
+  const src = live.slice().sort((a, b) => Math.hypot(...fortXY(a).map((v, q) => v - [tx, ty][q])) - Math.hypot(...fortXY(b).map((v, q) => v - [tx, ty][q])))[0], S = CAMPS[src];
+  const n = Math.min(35, Math.ceil(def * 1.5) + 5 + Math.floor(CT.t / 300));
+  // no new soldiers: it sends part of the source garrison (always keeping half at home)
+  const gar = UN.filter(u => u.team < 0 && u.camp === src && !u.raid && u.rebel == null).sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
+  const pulled = gar.slice(0, Math.min(n, Math.floor(gar.length / 2)));
+  for (const u of pulled) { u.rebel = ci; u.post = [tx + rnd(-90, 90), ty + rnd(-20, 50)]; }
+  if (pulled.length < 4) return false;
+  toast(`⚠️ ${S.name} kéo ${pulled.length} quân đi phá nhà và chiếm lại ${CAMPS[ci].name}${def < 6 ? ' (thành đang giữ yếu)' : ''}!`);
+  return true;
+}
 function rebelCapture(dt) {
   CAMPS.forEach((C, ci) => {
     const st = CT.camps[ci];
@@ -604,7 +647,7 @@ function rebelCapture(dt) {
       if (st.cap >= CAPTURE_SEC) {
         st.dead = false; st.cap = 0; st.hp = Math.round(C.hp * 0.4);
         // the rebels become the new garrison
-        for (const u of UN) if (u.rebel === ci) { u.rebel = undefined; u.post = [u.x, u.y]; }
+        for (const u of UN) if (u.rebel === ci) { u.rebel = undefined; u.camp = ci; u.post = [u.x, u.y]; }
         for (const u of UN) if (u.guard === ci) u.guard = undefined;
         st.tru = null;
         CBG = null; MINI = null; saveCity(); cSideKey = '';
@@ -672,6 +715,7 @@ function warUpdate(dt) {
   if (CT.ebHealT <= 0) { CT.ebHealT = 40; for (const b of CT.eb || []) { const m = ebHpMax(b); b.hp = Math.min(m, b.hp + m * 0.01); } }
   CT.ebT = (CT.ebT ?? 20) - dt;
   if (CT.ebT <= 0) { CT.ebT = rnd(12, 22); const live = CAMPS.map((_, i) => i).filter(i => fortAlive(i) && ebOf(i).length < ebCap(i)); if (live.length) enemyBuild(live[Math.floor(Math.random() * live.length)]); }
+  if (!peace() && CT.camps.some(c => c.dead)) { CT.aiT = (CT.aiT ?? 90) - dt; if (CT.aiT <= 0) { CT.aiT = rnd(60, 100); enemyCouncil(); } }
   CT.asT = (CT.asT || 0) - dt; if (CT.asT <= 0) { CT.asT = 1; assaultTick(); }
   CT.arT = (CT.arT || 1) - dt; if (CT.arT <= 0) { CT.arT = 1; autoRecruit(); }
   CT.peaceCd = Math.max(0, (CT.peaceCd || 0) - dt);
