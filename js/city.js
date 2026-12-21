@@ -594,7 +594,7 @@ function repairB(b, quiet) {
 
 // ---- view
 const ccv = $('ccv'), cctx = ccv.getContext('2d');
-let CSC = 1, cZoom = 1, ccx = 0, ccy = 0, cSel = 'nha', cHover = null, cMode = 'build', cT = 0, cars = [], cSideKey = '', cHudT = 0, cSaveT = 5;
+let CSC = 1, cZoom = 1, ccx = 0, ccy = 0, cSel = null, cHover = null, cMode = 'build', cT = 0, cars = [], cSideKey = '', cHudT = 0, cSaveT = 5;
 function cfit() {
   const st = $('cStage'), cw = st.clientWidth, ch = st.clientHeight; if (!cw || !ch) return;
   ccv.width = Math.round(cw * dpr); ccv.height = Math.round(ch * dpr);
@@ -711,7 +711,7 @@ function cDraw(dt) {
   drawGround(c, ccx, ccy, vw, vh);
   for (const b of CT.b) if (b.k === 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) drawRoad(c, b); }
   if (CT.rally) spr('triangular-flag', CT.rally[0], CT.rally[1] - 20, 34, false, c);
-  if (cHover && cMode === 'build' && !UN.some(u => u.sel)) {
+  if (cHover && cMode === 'build' && cSel && !UN.some(u => u.sel)) {
     const [i, j] = cHover, [x, y] = isoXY(i, j), ok = fits(cSel, i, j);
     diamond(c, x, y); c.fillStyle = ok ? '#5fe36a66' : '#ff5b4f55'; c.fill(); c.strokeStyle = ok ? '#2f9e3a' : '#c8372d'; c.lineWidth = 2; c.stroke();
   } else if (cHover && cMode === 'del') { const [x, y] = isoXY(...cHover); diamond(c, x, y); c.strokeStyle = '#c8372d'; c.lineWidth = 3; c.stroke(); }
@@ -803,6 +803,8 @@ function cDraw(dt) {
   c.strokeStyle = '#fff6df'; c.lineWidth = 1.5; c.strokeRect(mx + va, my + vb, vc - va, vd - vb);
   const sel = UN.filter(u => u.sel).length;
   if (sel) cText(c, `Đã chọn ${sel} quân · bấm đất để đi, bấm giặc hoặc thành giặc để đánh · Esc bỏ chọn`, cw / 2, 22, 15, '#ffd54a');
+  else if (cMode === 'build' && cSel) cText(c, `Đang xây ${CB[cSel].name} · bấm lại nút, Esc hoặc chuột phải để thôi`, cw / 2, 22, 15, '#ffd54a');
+  else if (cMode === 'del') cText(c, 'Đang phá dỡ · bấm lại nút, Esc hoặc chuột phải để thôi', cw / 2, 22, 15, '#ffb3ab');
 }
 // little cars on the roads
 function stepCars(dt) {
@@ -832,6 +834,7 @@ let cdrag = null;
 const cWorld = e => { const r = ccv.getBoundingClientRect(); return [(e.clientX - r.left) / CSC + ccx, (e.clientY - r.top) / CSC + ccy, e.clientX - r.left, e.clientY - r.top]; };
 function inMini(sx, sy) { const [mx, my] = miniPos(ccv.width / dpr, ccv.height / dpr); return sx > mx && sx < mx + MW && sy > my && sy < my + MH ? [(sx - mx) / MW * CW, (sy - my) / MH * CN * TH + COY - TH / 2] : null; }
 ccv.addEventListener('pointerdown', e => {
+  if (e.button === 2) return;
   ccv.setPointerCapture(e.pointerId);
   const [, , sx, sy] = cWorld(e), m = inMini(sx, sy);
   if (m) { cLook(...m); cdrag = { mini: true }; return; }
@@ -850,9 +853,12 @@ ccv.addEventListener('pointerleave', () => { cHover = null; });
 ccv.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) cCam(ccx + e.deltaY, ccy); else cZoomBy(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
 addEventListener('keydown', e => {
   if ($('city').hidden || document.querySelector('.modal.on')) return;
-  if (e.key === 'Escape') for (const u of UN) u.sel = false;
+  if (e.key === 'Escape') cCancel();
   if (e.key.toLowerCase() === 'a') selectAll();
 });
+// Esc or right click: drop the building in hand, leave delete/rally mode, deselect troops
+function cCancel() { for (const u of UN) u.sel = false; cSel = null; cMode = 'build'; cSideKey = ''; cHud(); }
+ccv.addEventListener('contextmenu', e => { e.preventDefault(); cCancel(); });
 function selectAll() { const m = myUnits(); const on = !m.every(u => u.sel); for (const u of m) u.sel = on; if (!m.length) toast('Chưa có quân. Xây Doanh trại rồi bấm vào để tuyển lính.'); }
 function cityClick(wx, wy) {
   const sel = myUnits().filter(u => u.sel);
@@ -888,6 +894,7 @@ function cityClick(wx, wy) {
   }
   if (b) { if (b.ruin) { openCB(b); return; } if (collectB(b)) { saveGold(); return; } if (b.k !== 'duong') openCB(b); return; }
   if (!owned(i, j)) { toast(`Vùng đất này do ${CAMPS[ZONE[i][j]].name} chiếm giữ. Đánh chiếm thành đó mới xây được ở đây.`); return; }
+  if (!cSel) return;
   const d = CB[cSel];
   if (d.req && cPop() < d.req) { toast(`${d.name} cần thành phố có ${d.req} dân`); return; }
   if (!fits(cSel, i, j)) { toast(d.on === 'sea' ? `${d.name} phải xây trên biển` : d.on === 'sand' ? `${d.name} phải xây trên bãi cát` : `Chỗ này không xây ${d.name} được`); return; }
@@ -956,7 +963,7 @@ function cHud() {
 $('cSide').addEventListener('click', e => {
   if (e.target.closest('#cCollect')) { collectAll(); cSideKey = ''; return; }
   const b = e.target.closest('[data-cb]');
-  if (b) { if (b.hasAttribute('data-locked')) { toast(`${CB[b.dataset.cb].name} mở khi thành phố có ${CB[b.dataset.cb].req} dân`); return; } for (const u of UN) u.sel = false; cSel = b.dataset.cb; cMode = 'build'; cSideKey = ''; cHud(); return; }
+  if (b) { if (b.hasAttribute('data-locked')) { toast(`${CB[b.dataset.cb].name} mở khi thành phố có ${CB[b.dataset.cb].req} dân`); return; } for (const u of UN) u.sel = false; const k = b.dataset.cb; cSel = cSel === k && cMode === 'build' ? null : k; cMode = 'build'; cSideKey = ''; cHud(); return; }
   const m = e.target.closest('[data-cm]'); if (!m) return;
   const w = m.dataset.cm;
   if (w === 'peace') setPeace(!peace());
