@@ -214,12 +214,12 @@ function endBattle(won) {
     const before = EP.stage;
     if (!E.retake) EP.stage = Math.max(EP.stage, Math.min(ESTAGE.length, E.cur + 1));
     for (const m in MAPS) if (before < MAPS[m].need && EP.stage >= MAPS[m].need) { thrOf(m).t = MAPS[m].every; extra += ` 🎉 Đã mở Map ${m}: ${MAPS[m].name}! Về menu để vào, và nhớ gửi quân đồn trú.`; }
-    if (E.retake) { EP.lost[E.retake] = false; EP.gar[E.retake] = {}; thrOf(E.retake).t = MAPS[E.retake].every; extra += ` Đã lấy lại ${MAPS[E.retake].name}! Hãy gửi quân đồn trú ngay.`; }
+    if (E.retake) { EP.lost[E.retake] = false; EP.gar[E.retake] = {}; thrOf(E.retake).t = MAPS[E.retake].every; extra += ' Hãy gửi quân đồn trú ngay, giặc sẽ quay lại sau 5 phút.'; }
     saveEP(); sfx('up');
   }
   saveGold();
   const last = E.cur >= ESTAGE.length - 1;
-  eMsg(won ? (last ? 'Bạn đã thống nhất thiên hạ!' : `Chiếm được ${st.name}!`) : 'Thành của bạn đã bị phá!',
+  eMsg(won ? (E.retake ? `Đã lấy lại ${MAPS[E.retake].name}!` : last ? 'Bạn đã thống nhất thiên hạ!' : `Chiếm được ${st.name}!`) : 'Thành của bạn đã bị phá!',
     won ? `Thưởng ${nf(rw)} xu${first ? '' : ' (đánh lại được 35% thưởng)'}. Trong trận bạn hạ ${E.kills} lính giặc và thu thêm ${nf(E.earned)} xu.${extra}`
       : `Bạn hạ được ${E.kills} lính giặc. Hãy nâng Tường thành, Tháp canh, Lò rèn hoặc tuyển thêm quân rồi đánh lại.`,
     [['Về menu', 's', showMenu], ['Chọn trận', 's', openStages], won && !last && !E.retake ? ['Trận tiếp', 'g', () => startBattle(E.cur + 1)] : ['Đánh lại', 'g', () => startBattle(E.cur, won ? 0 : E.retake)]]);
