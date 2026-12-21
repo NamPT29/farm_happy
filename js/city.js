@@ -99,7 +99,7 @@ if (!CT.v) {
 while (CT.camps.length < CAMPS.length) CT.camps.push({ hp: CAMPS[CT.camps.length].hp, dead: false });
 const saveCity = () => {
   CT.ts = Date.now();
-  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp) }));
+  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), g: u.guard }));
   try { localStorage.setItem(CITY_KEY, JSON.stringify(CT)); } catch (e) {}
 };
 const cAt = (i, j) => CT.b.find(b => b.i === i && b.j === j);
@@ -150,7 +150,7 @@ function spawnGarrison(ci, k) {
 function initArmies() {
   UN = [];
   seedEnemyTowns();
-  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); UN.push(n); }
+  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); if (u.g != null && CT.camps[u.g] && CT.camps[u.g].dead) n.guard = u.g; UN.push(n); }
   CAMPS.forEach((C, ci) => { if (CT.camps[ci].dead) return; for (const [k, n] of Object.entries(C.g)) for (let q = 0; q < n; q++) spawnGarrison(ci, k); });
 }
 const fortXY = ci => isoXY(...CAMPS[ci].c);
@@ -392,6 +392,75 @@ function launchRebels() {
   toast(`🔥 Phiến quân kéo ${made} quân đến chiếm lại ${C.name}! Hãy để quân giữ thành.`);
   return true;
 }
+// ---- guard post ("trụ giữ thành") on a taken fortress: keeps a set number of your troops there
+const TRU = { cost: [5000, 15000, 40000], max: [10, 20, 30], train: [8, 6, 4] };
+const TRU_MIX = ['kiem', 'cung', 'giao', 'kiem', 'cung', 'ky'];
+const guardsOf = ci => UN.filter(u => u.team > 0 && u.hp > 0 && u.guard === ci);
+function guardSpot(ci, q) { const [x, y] = fortXY(ci), a = q * 2.4 + rnd(-0.3, 0.3), r = 70 + (q % 3) * 45; return [x + Math.cos(a) * r, y + 40 + Math.sin(a) * r * 0.55]; }
+function sendGuards(ci, list) {
+  const have = guardsOf(ci).length;
+  list.forEach((u, q) => { u.guard = ci; u.sel = false; let p = guardSpot(ci, have + q); if (!walkable(...p)) p = [fortXY(ci)[0], fortXY(ci)[1] + 50]; u.ord = { move: p }; });
+}
+function truUpdate(dt) {
+  CAMPS.forEach((C, ci) => {
+    const st = CT.camps[ci], t = st.tru;
+    if (!t || fortAlive(ci)) return;
+    const g = guardsOf(ci), [x, y] = fortXY(ci);
+    // the post shoots like a watchtower
+    t.cd = (t.cd || 0) - dt;
+    if (t.cd <= 0 && !peace()) {
+      let best = null, bd = TOWER_RNG;
+      for (const u of UN) { if (u.team > 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
+      if (best) { t.cd = 1.1; best.hp -= CB.thap.tower[t.lv - 1]; best.hurt = 0.18; CFX.push({ t: 'arrow', x: x - 46, y: y - 80, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 }); }
+    }
+    // the post patches up its guards
+    for (const u of g) if (Math.hypot(u.x - x, (u.y - y) * 1.4) < GUARD_R) u.hp = Math.min(u.max, u.hp + u.max * 0.01 * t.lv * dt);
+    if (g.length >= t.n) { t.tq = 0; return; }
+    // train a new guard at the post
+    if (myUnits().length + queued() >= armyCap()) return;
+    t.tq = (t.tq || 0) + dt;
+    if (t.tq < TRU.train[t.lv - 1]) return;
+    let k = TRU_MIX[(t.mi = ((t.mi || 0) + 1) % TRU_MIX.length)];
+    if (k === 'ky' && t.lv < 2) k = 'giao';
+    if (gold() < CU[k].cost) return;
+    t.tq = 0; addGold(-CU[k].cost); saveGold();
+    const [px, py] = guardSpot(ci, g.length), ok = walkable(px, py), u = mkUnit(k, 1, ok ? px : x, ok ? py : y + 50);
+    u.guard = ci; u.post = [u.x, u.y]; UN.push(u); cSideKey = '';
+    CFX.push({ t: 'txt', txt: '+1 ' + EU[k].name, x: u.x, y: u.y - 50, life: 1, c: '#b9f5a0' });
+  });
+}
+function openTru(ci) {
+  cInfo = { tru: ci };
+  const C = CAMPS[ci], st = CT.camps[ci], t = st.tru, g = guardsOf(ci).length;
+  $('cbTitle').textContent = `${C.name} · Trụ giữ thành`;
+  let html;
+  if (!t) html = `<div class="row"><img class="ic" src="img/shield.png" alt=""><span class="nm">Xây trụ để tự giữ thành này<br><small>Trụ tự tuyển lính ngay tại thành cho đủ số quân bạn đặt, chữa thương cho quân đứng giữ, bắn giặc như tháp canh, và có thể điều quân đang chọn tới giữ. Thành có quân giữ thì phiến quân không chiếm lại được.</small></span><button class="btn g" id="truBuild" ${gold() < TRU.cost[0] ? 'disabled' : ''}>Xây · ${nf(TRU.cost[0])}</button></div>`;
+  else {
+    const free = myUnits().filter(u => u.guard == null).length;
+    html = `<div class="row"><img class="ic" src="img/shield.png" alt=""><span class="nm">Trụ cấp ${t.lv} · đang giữ <b>${g}/${t.n}</b> quân<br><small>Tối đa ${TRU.max[t.lv - 1]} quân · luyện 1 lính mỗi ${TRU.train[t.lv - 1]} giây · chữa ${t.lv}% máu/giây · bắn ${CB.thap.tower[t.lv - 1]} sát thương${t.lv < 2 ? ' · cấp 2 mới có kỵ binh' : ''}</small></span>${t.lv < 3 ? `<button class="btn g" id="truUp" ${gold() < TRU.cost[t.lv] ? 'disabled' : ''}>Nâng cấp · ${nf(TRU.cost[t.lv])}</button>` : ''}</div>
+      <div class="row"><span class="nm">Số quân cần giữ: <b>${t.n}</b><br><small>Thiếu quân thì trụ tự tuyển (trả giá lính bình thường, tính vào quân số tối đa ${armyCap()}).</small></span><button class="btn s" data-tn="-2">−2</button><button class="btn s" data-tn="2">+2</button></div>
+      <div class="row"><span class="nm">Điều quân rảnh tới giữ<br><small>Có ${free} quân không giữ thành nào. Hoặc chọn quân rồi bấm vào lá cờ của thành này.</small></span><button class="btn g" id="truSend" ${free ? '' : 'disabled'}>Điều ${Math.min(free, Math.max(1, t.n - g))} quân</button></div>
+      ${g ? `<div class="row"><span class="nm">Rút hết quân giữ về nhà</span><button class="btn s" id="truCall">Rút về</button></div>` : ''}`;
+    if (myUnits().length + queued() >= armyCap() && g < t.n) html += '<p style="margin:4px 0 0;color:#c8372d">Đã đủ quân số tối đa, trụ không tuyển thêm được. Xây thêm nhà cho dân.</p>';
+  }
+  $('cbRows').innerHTML = html;
+  openM('mCB');
+}
+function truClick(e, ci) {
+  const st = CT.camps[ci];
+  if (fortAlive(ci)) { closeM('mCB'); return; }
+  if (e.target.closest('#truBuild')) { if (gold() < TRU.cost[0]) return; addGold(-TRU.cost[0]); st.tru = { lv: 1, n: 6 }; saveGold(); saveCity(); sfx('up'); toast('Đã xây trụ giữ thành'); }
+  else if (e.target.closest('#truUp')) { const c = TRU.cost[st.tru.lv]; if (gold() < c) return; addGold(-c); st.tru.lv++; saveGold(); saveCity(); sfx('up'); }
+  else if (e.target.closest('[data-tn]')) { st.tru.n = Math.max(0, Math.min(TRU.max[st.tru.lv - 1], st.tru.n + +e.target.closest('[data-tn]').dataset.tn)); saveCity(); }
+  else if (e.target.closest('#truSend')) {
+    const [x, y] = fortXY(ci), free = myUnits().filter(u => u.guard == null && !(u.ord && (u.ord.fort != null || u.ord.eb))).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const n = Math.min(free.length, Math.max(1, st.tru.n - guardsOf(ci).length));
+    sendGuards(ci, free.slice(0, n)); toast(`Điều ${n} quân tới giữ ${CAMPS[ci].name}`);
+  }
+  else if (e.target.closest('#truCall')) { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); guardsOf(ci).forEach((u, q) => { u.guard = undefined; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); st.tru.n = 0; saveCity(); toast('Quân giữ thành rút về nhà'); }
+  else return;
+  cSideKey = ''; openTru(ci);
+}
 function rebelCapture(dt) {
   CAMPS.forEach((C, ci) => {
     const st = CT.camps[ci];
@@ -403,6 +472,8 @@ function rebelCapture(dt) {
         st.dead = false; st.cap = 0; st.hp = Math.round(C.hp * 0.4);
         // the rebels become the new garrison
         for (const u of UN) if (u.rebel === ci) { u.rebel = undefined; u.post = [u.x, u.y]; }
+        for (const u of UN) if (u.guard === ci) u.guard = undefined;
+        st.tru = null;
         CBG = null; MINI = null; saveCity(); cSideKey = '';
         eMsg(`${C.name} đã bị phiến quân chiếm lại!`, 'Không có quân ta đứng giữ nên giặc đã chiếm lại thành và cả vùng đất quanh đó. Nhà cửa ở vùng này ngừng thu tiền cho đến khi bạn đánh chiếm lại.', [['Đã hiểu', 'g', () => {}]]);
       } else if (Math.floor(st.cap) % 8 === 0 && Math.floor(st.cap - dt) % 8 !== 0) toast(`⚠️ Phiến quân đang chiếm ${C.name}: ${Math.ceil(CAPTURE_SEC - st.cap)} giây nữa sẽ mất thành!`);
@@ -475,6 +546,7 @@ function warUpdate(dt) {
     if (CT.rebT <= 0) { CT.rebT = rnd(150, 260); launchRebels(); }
   }
   if (!peace()) { rebelCapture(dt); homeSiege(dt); }
+  truUpdate(dt);
   const before = CT.raidT;
   if (!peace()) CT.raidT -= dt;
   if (before > 30 && CT.raidT <= 30 && CT.camps.some(c => !c.dead)) toast('⚠️ Giặc sắp kéo quân đến đánh trong 30 giây!');
@@ -662,6 +734,14 @@ function cDraw(dt) {
       if (st.dead) {
         c.strokeStyle = st.cap > 0 ? '#ff5b4f' : '#2f6fd688'; c.lineWidth = 2; c.setLineDash([6, 6]); c.beginPath(); c.ellipse(x, y, GUARD_R, GUARD_R / 1.4, 0, 0, 7); c.stroke(); c.setLineDash([]);
         spr('triangular-flag', x, y - 30, 50, false, c); cText(c, C.name, x, y + 26, 14, '#d7f0c4');
+        if (st.tru) {
+          const px = x - 46;
+          shadow(px, y + 6, 22, 8, 0.3, c);
+          c.fillStyle = '#8f8678'; rr(px - 12, y - 78, 24, 82, 4, c); c.fill(); c.fillStyle = '#b3aa9b'; rr(px - 16, y - 88, 32, 12, 3, c); c.fill();
+          c.fillStyle = '#2f6fd6'; c.beginPath(); c.moveTo(px - 10, y - 70); c.lineTo(px + 10, y - 70); c.lineTo(px + 10, y - 36); c.lineTo(px, y - 28); c.lineTo(px - 10, y - 36); c.fill();
+          spr('shield', px, y - 54, 18, false, c);
+          const g = guardsOf(ci).length; cText(c, `Trụ ${'★'.repeat(st.tru.lv)} · ${g}/${st.tru.n} quân`, x, y + 44, 13, g >= st.tru.n ? '#b9f5a0' : '#ffd54a');
+        } else cText(c, 'Bấm cờ để xây trụ giữ thành', x, y + 44, 12, '#fff6df');
         if (st.cap > 0) { cBar(c, x - 60, y - 70, 120, st.cap / CAPTURE_SEC, '#ff5b4f', 10); cText(c, 'Phiến quân đang chiếm!', x, y - 84, 14, '#ffd9d4'); }
         continue;
       }
@@ -779,7 +859,10 @@ function cityClick(wx, wy) {
   const hitU = UN.filter(u => Math.hypot(u.x - wx, u.y - EU[u.k].size * 0.4 - wy) < 30).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
   const fort = CAMPS.findIndex((C, ci) => { if (!fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 100 && wy > y - 180 && wy < y + 40; });
   if (hitU && hitU.team > 0) { hitU.sel = !hitU.sel; return; }
+  const taken = CAMPS.findIndex((C, ci) => { if (fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 55 && wy > y - 95 && wy < y + 20; });
+  if (sel.length && taken >= 0 && !(hitU && hitU.team < 0)) { sendGuards(taken, sel); toast(`${sel.length} quân tới giữ ${CAMPS[taken].name}`); return; }
   if (sel.length) {
+    for (const u of sel) u.guard = undefined;
     if (peace() && (fort >= 0 || (hitU && hitU.team < 0) || eAt(...tileOf(wx, wy)))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong bảng bên phải để đánh.'); return; }
     const ebT = !hitU && eAt(...tileOf(wx, wy));
     if (ebT && !peace()) { for (const u of sel) u.ord = { eb: ebT }; toast(`Phá ${CB[ebT.k].name} của giặc!`); return; }
@@ -791,6 +874,7 @@ function cityClick(wx, wy) {
     CFX.push({ t: 'img', img: 'triangular-flag', x: wx, y: wy - 16, life: 0.8, s: 30 });
     return;
   }
+  if (taken >= 0) { openTru(taken); return; }
   if (fort >= 0) { toast(`${CAMPS[fort].name}: thành còn ${nf(CT.camps[fort].hp)} máu. Chọn quân (phím A hoặc nút "Chọn toàn quân") rồi bấm vào thành để đánh.`); return; }
   if (hitU) { toast(`${EU[hitU.k].name} giặc. Chọn quân rồi bấm vào nó để đánh.`); return; }
   { const eb = eAt(...tileOf(wx, wy)); if (eb) { toast(`${CB[eb.k].name} của ${CAMPS[eb.ci].name} (${nf(Math.max(0, eb.hp))} máu). Chọn quân rồi bấm vào để phá, có thưởng xu.`); return; } }
@@ -835,6 +919,7 @@ function openCB(b) {
 }
 $('cbRows').addEventListener('click', e => {
   if (!cInfo) return;
+  if (cInfo.tru != null) { truClick(e, cInfo.tru); return; }
   const b = cInfo;
   if (e.target.closest('#cbFix')) { repairB(b); openCB(b); return; }
   if (e.target.closest('#cbAuto')) { b.auto = !b.auto; saveCity(); toast(b.auto ? `${CB[b.k].name}: bật tự động xuất quân` : `${CB[b.k].name}: tắt tự động xuất quân`); openCB(b); return; }
@@ -876,7 +961,7 @@ $('cSide').addEventListener('click', e => {
   const w = m.dataset.cm;
   if (w === 'peace') setPeace(!peace());
   else if (w === 'all') selectAll();
-  else if (w === 'home') { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); myUnits().forEach((u, q) => { u.sel = false; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); toast('Toàn quân rút về giữ thành'); }
+  else if (w === 'home') { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); myUnits().filter(u => u.guard == null).forEach((u, q) => { u.sel = false; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); toast('Toàn quân rút về giữ thành'); }
   else if (w === 'rally') { cMode = cMode === 'rally' ? 'build' : 'rally'; if (cMode === 'rally') toast('Bấm vào bản đồ để đặt điểm tập kết'); }
   else cMode = cMode === 'del' ? 'build' : 'del';
   cSideKey = ''; cHud();
@@ -895,7 +980,7 @@ function enterCity() {
   requestAnimationFrame(() => { cfit(); const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); cLook(x, y); cHud(); });
   if (!CT.seen) {
     CT.seen = true; saveCity();
-    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất rộng lớn còn lại do 12 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc cũng tự xây nhà, nhà lính, tháp canh quanh thành (cờ đỏ): nhà lính giúp chúng hồi quân nhanh, tháp bắn quân ta, nhà dân làm các đợt đánh đông hơn. Bấm quân vào nhà giặc để phá lấy xu; chiếm thành thì nhà dân của giặc thành của bạn. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm vào nhà lính để bật Tự động xuất quân. Muốn yên ổn xây thành phố thì bật 🕊 Hòa bình: giặc thôi đánh ta và ta cũng không đánh được giặc. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
+    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất rộng lớn còn lại do 12 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc cũng tự xây nhà, nhà lính, tháp canh quanh thành (cờ đỏ): nhà lính giúp chúng hồi quân nhanh, tháp bắn quân ta, nhà dân làm các đợt đánh đông hơn. Bấm quân vào nhà giặc để phá lấy xu; chiếm thành thì nhà dân của giặc thành của bạn. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm lá cờ thành đã chiếm để xây Trụ giữ thành: trụ tự tuyển và điều quân giữ thành. Bấm vào nhà lính để bật Tự động xuất quân. Muốn yên ổn xây thành phố thì bật 🕊 Hòa bình: giặc thôi đánh ta và ta cũng không đánh được giặc. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
       [['Bắt đầu', 'g', () => {}]]);
   }
 }

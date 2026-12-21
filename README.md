@@ -35,5 +35,6 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Nút 🕊 Hòa bình (bảng bên phải): bật thì giặc, phiến quân rút về và không đánh nữa, ta cũng không đánh được giặc; tháp canh nghỉ. Mỗi lần đổi chế độ phải chờ 60 giây, tắt hòa bình thì 90 giây sau giặc mới kéo đến.
 - Giá lính: kiếm sĩ 150, giáo binh 180, cung thủ 200, kỵ binh 450, voi chiến 1.200 xu (lương 1%/phút). Nhà quân sự cũng rẻ 10 lần (Doanh trại 3.000, Tháp canh 2.500...).
 - Giặc tự xây thị trấn quanh thành (nhà dân, siêu thị, doanh trại, trường bắn, chuồng ngựa, tháp canh), cứ 12–22 giây một nhà, hồi 1% máu mỗi 40 giây. Nhà lính giặc tăng quân thủ và tốc độ hồi quân, tháp giặc bắn quân ta, nhà dân giặc làm đợt đánh đông hơn. Chọn quân bấm vào nhà giặc để phá (có thưởng xu). Chiếm thành thì nhà dân của giặc thành của bạn.
+- Trụ giữ thành: bấm lá cờ thành đã chiếm để xây trụ (5.000 xu, nâng cấp 15.000 / 40.000). Đặt số quân cần giữ (tối đa 10/20/30), trụ tự tuyển lính tại chỗ khi thiếu, chữa 1–3% máu/giây cho quân giữ, bắn giặc như tháp canh. Có nút điều quân rảnh tới giữ, hoặc chọn quân rồi bấm lá cờ. Thành bị phiến quân chiếm lại thì mất trụ.
 - Phiến quân định kỳ kéo đến các thành đã chiếm; thành không có quân ta đứng trong vòng tròn 25 giây sẽ bị chiếm lại.
 - Xu dùng chung với nông trại; khi ở Map 4 nông trại vẫn tự sản xuất.
