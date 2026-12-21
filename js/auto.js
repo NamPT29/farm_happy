@@ -27,7 +27,7 @@ function neededInputs() {
   return need;
 }
 function autoTruck() {
-  if (S.truck.away > 0 || $('mTruck').classList.contains('on')) return;
+  if (S.truck.away > 0 || $('mTruck').classList.contains('on') || (S.dv && S.dv.job)) return;
   const used = whCount();
   if (!used) return;
   const full = used >= CAP() * 0.85;
@@ -43,14 +43,13 @@ function autoTruck() {
   S.fx.push({ t: 'img', img: 'dashing-away', x: TRUCK.x + TRUCK.w - 20, y: TRUCK.y + 66, life: 0.8, s: 50 });
 }
 function autoPlant() {
-  let n = 0; for (const row of S.grass) for (const v of row) if (v > 0) n++;
-  if (!S.animals.length || n >= S.animals.length * 2 + 2 || S.water < 1) return;
+  if (!grassWanted() || S.water < 1) return;
   const empty = [];
   for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) if (!S.grass[r][c]) empty.push([PX0 + c * CELL + CELL / 2, PY0 + r * CELL + CELL / 2]);
   if (!empty.length) return;
   // plant near the hungriest animal so it does not have to walk far
   const a = S.animals.slice().sort((p, q) => p.hunger - q.hunger)[0];
-  empty.sort((p, q) => dist(p[0], p[1], a.x, a.y) - dist(q[0], q[1], a.x, a.y));
+  if (a) empty.sort((p, q) => dist(p[0], p[1], a.x, a.y) - dist(q[0], q[1], a.x, a.y));
   plant(empty[0][0], empty[0][1]);
 }
 function autoPlay(dt) {

@@ -78,8 +78,7 @@ function updateFree(dt) {
   while (S.fm.length < (S.farmer || 0)) { S.fm.push({ x: WELL.x + 70, y: WELL.y + 50, dirR: true, job: null, cd: 0, home: [165, 135] }); layout(); }
   const fmsp = FARMER.speed[S.farmerSpd || 0];
   if (S.fm.length) {
-    let grassN = 0; for (const row of S.grass) for (const v of row) if (v > 0) grassN++;
-    const needGrass = S.animals.length > 0 && grassN < S.animals.length * 2 + 2;
+    const needGrass = grassWanted();
     let taker = S.fm.find(f => f.job === 'water');
     for (const f of S.fm) {
       f.cd = Math.max(0, f.cd - dt);
@@ -145,11 +144,39 @@ function updateFree(dt) {
   S.saveT -= dt;
   if (S.saveT <= 0) { S.saveT = 3; saveFree(); }
 }
+// keep 70-80% of the pasture green: plant when coverage drops under 70%, keep going until 80%
+function grassWanted() {
+  let n = 0; for (const row of S.grass) for (const v of row) if (v > 0) n++;
+  const share = n / Math.max(1, GR * GC);
+  if (share < GRASS_KEEP.lo) S.grassOn = true; else if (share >= GRASS_KEEP.hi) S.grassOn = false;
+  return !!S.grassOn;
+}
+// the driver walks to the truck, loads the most valuable goods and sends it off
+function updateDriver(dt) {
+  if (!S.driver) return;
+  const d = S.dv || (S.dv = { x: TRUCK.x - 20, y: TRUCK.y + 70, dirR: false, job: null });
+  const home = [TRUCK.x - 24, TRUCK.y + 74];
+  if (!d.job && !S.truck.away && whCount() >= CAP() * DRIVER.at && !$('mTruck').classList.contains('on')) { d.job = 'load'; toast('Kho sắp đầy! Tài xế đang chở hàng đi chợ'); }
+  if (d.job === 'load') {
+    if (S.truck.away) { d.job = null; return; }
+    if (walk(d, TRUCK.x + 40, TRUCK.y + 60, 120, dt) < 6) {
+      S.truck.load = {};
+      for (const k of Object.keys(ITEMS).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell)) loadItem(k, 999);
+      if (loadSize()) {
+        S.truck.value = loadValue(); S.truck.load = {}; S.truck.away = S.truck.total = TRUCK_TIME();
+        S.fx.push({ t: 'img', img: 'dashing-away', x: TRUCK.x + TRUCK.w - 20, y: TRUCK.y + 66, life: 0.8, s: 50 });
+      }
+      d.job = null;
+    }
+    return;
+  }
+  walk(d, home[0], home[1], 60, dt);
+}
 function update(dt) {
   S.t += dt;
   autoPlay(dt);
   S.fullT = Math.max(0, S.fullT - dt);
-  if (isFree()) updateFree(dt);
+  if (isFree()) { updateFree(dt); updateDriver(dt); }
   for (const row of S.grass) for (let c = 0; c < row.length; c++) if (row[c] > 0 && row[c] < 1) row[c] = Math.min(1, row[c] + dt * 3);
   if (S.wellBusy > 0) { S.wellBusy -= dt; if (S.wellBusy <= 0) { S.wellBusy = 0; S.water = WATER_MAX(); } }
   if (S.truck.away > 0) {

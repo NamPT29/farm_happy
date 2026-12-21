@@ -2,7 +2,7 @@
 function buildShop() {
   const lock = k => isFree() && ANIMALS[k].lv > S.flv;
   $('buy').innerHTML = '<h3>Mua vật nuôi</h3>' + S.L.unlock.map(k => `<button class="btn g" data-buy="${k}" ${lock(k) ? 'data-locked' : ''}>${ic(ANIMALS[k].img)} ${ANIMALS[k].name} <span class="p">${lock(k) ? '🔒 Cấp ' + ANIMALS[k].lv : nf(ANIMALS[k].price)}</span></button>`).join('')
-    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.fac || 0) + (S.farmer || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` : '');
+    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.fac || 0) + (S.farmer || 0) + (S.driver || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` : '');
   $('restartBtn').hidden = isFree();
 }
 $('buy').addEventListener('click', e => {
@@ -80,12 +80,15 @@ function renderHire() {
     + (fc != null ? `<button class="btn g" data-hire="fac" ${S.coins < fc ? 'disabled' : ''}>Thuê thêm · ${nf(fc)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
   if (fn) html += `<div class="row"><img class="ic" src="img/dashing-away.png" alt=""><span class="nm">Tốc độ chạy xưởng: ${names[fsl]}<br><small>${fsc != null ? 'Lên: ' + names[fsl + 1] : 'Nhanh nhất rồi'}</small></span>`
     + (fsc != null ? `<button class="btn g" data-hire="facSpd" ${S.coins < fsc ? 'disabled' : ''}>${nf(fsc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
-  html += `<h3>Nông dân</h3><p style="margin:0">Tự ra giếng lấy nước khi sắp hết (tốn ${WELL_COST} xu mỗi lần) và tự trồng cỏ cho vật nuôi ăn.</p>`;
+  html += `<h3>Nông dân</h3><p style="margin:0">Tự ra giếng lấy nước khi sắp hết (tốn ${WELL_COST} xu mỗi lần) và luôn giữ ${GRASS_KEEP.lo * 100}–${GRASS_KEEP.hi * 100}% đồng cỏ có cỏ.</p>`;
   html += `<div class="row"><img class="ic" src="img/farmer2.png" alt=""><span class="nm">Đang có ${mn}/${FARMER.cost.length} nông dân<br><small>${mn ? 'Tốc độ: ' + names[msl] : 'Chưa thuê ai'}</small></span>`
     + (mn ? `<button class="btn s" data-fire="fm">Cho nghỉ 1 · +${nf(FARMER.cost[mn - 1] * REFUND)}</button>` : '')
     + (mc != null ? `<button class="btn g" data-hire="fm" ${S.coins < mc ? 'disabled' : ''}>Thuê thêm · ${nf(mc)} xu</button>` : '<span class="goal ok">Đủ người</span>') + '</div>';
   if (mn) html += `<div class="row"><img class="ic" src="img/dashing-away.png" alt=""><span class="nm">Tốc độ nông dân: ${names[msl]}<br><small>${msc != null ? 'Lên: ' + names[msl + 1] : 'Nhanh nhất rồi'}</small></span>`
     + (msc != null ? `<button class="btn g" data-hire="fmSpd" ${S.coins < msc ? 'disabled' : ''}>${nf(msc)} xu</button>` : '<span class="goal ok">Tối đa</span>') + '</div>';
+  html += `<h3>Tài xế</h3><p style="margin:0">Khi kho đầy ${DRIVER.at * 100}%, tài xế tự chất hàng đắt tiền nhất lên xe và lái ra chợ bán.</p>`;
+  html += `<div class="row"><img class="ic" src="img/mechanic.png" alt=""><span class="nm">${S.driver ? 'Đã có tài xế' : 'Chưa thuê tài xế'}<br><small>Kho hiện tại: ${whCount()}/${CAP()}</small></span>`
+    + (S.driver ? `<button class="btn s" data-fire="dv">Cho nghỉ · +${nf(DRIVER.cost * REFUND)}</button><span class="goal ok">Đang làm</span>` : `<button class="btn g" data-hire="dv" ${S.coins < DRIVER.cost ? 'disabled' : ''}>Thuê · ${nf(DRIVER.cost)} xu</button>`) + '</div>';
   html += `<h3>Bảo vệ diệt thú rừng</h3><p style="margin:0">Khi gấu/sư tử xuất hiện, bảo vệ lao tới đánh cho tới khi thú bị nhốt vào lồng. Sát thương lv1 là ${GUARD.dmgBase} và <b>x2 mỗi cấp</b>. Không có thú rừng thì họ đứng gác ở góc đồng cỏ.</p>`;
   html += `<div class="row"><img class="ic" src="img/police-officer.png" alt=""><span class="nm">Đang có ${g}/${GUARD.cost.length} bảo vệ<br><small>Cấp ${glv} · ${guardDmg(glv)} dame/đòn</small></span>`
     + (g ? `<button class="btn s" data-fire="gd">Cho nghỉ 1 · +${nf(GUARD.cost[g - 1] * REFUND)}</button>` : '')
@@ -103,6 +106,7 @@ $('hireRows').addEventListener('click', e => {
     else if (k === 'spd') { const c = HIRE.speedCost[S.hireSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.hireSpd = (S.hireSpd || 0) + 1; toast('Người nhặt đồ đã nhanh hơn!'); }
     else if (k === 'fac') { const c = WORKER.cost[S.fac || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.fac = (S.fac || 0) + 1; toast(`Đã thuê công nhân nhà máy thứ ${S.fac}!`); }
     else if (k === 'fm') { const c = FARMER.cost[S.farmer || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.farmer = (S.farmer || 0) + 1; toast(`Đã thuê nông dân thứ ${S.farmer}!`); }
+    else if (k === 'dv') { if (S.driver || S.coins < DRIVER.cost) return; S.coins -= DRIVER.cost; S.driver = 1; toast('Đã thuê tài xế! Kho đầy 90% là xe tự đi chợ'); }
     else if (k === 'fmSpd') { const c = FARMER.speedCost[S.farmerSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.farmerSpd = (S.farmerSpd || 0) + 1; toast('Nông dân đã nhanh hơn!'); }
     else if (k === 'facSpd') { const c = WORKER.speedCost[S.facSpd || 0]; if (c == null || S.coins < c) return; S.coins -= c; S.facSpd = (S.facSpd || 0) + 1; toast('Công nhân nhà máy đã chạy nhanh hơn!'); }
     else if (k === 'gdDmg') { const glv = guardLv(), c = GUARD.dmgCost[glv - 1]; if (c == null || S.coins < c) return; S.coins -= c; S.guardLv = glv + 1; toast(`Bảo vệ lên cấp ${S.guardLv}! Dame tăng thành ${guardDmg()}!`); }
@@ -110,6 +114,7 @@ $('hireRows').addEventListener('click', e => {
     sfx('up');
   } else if (f) {
     if (f.dataset.fire === 'wk' && S.hire > 0) { const r = Math.round(HIRE.cost[S.hire - 1] * REFUND); S.hire--; S.coins += r; toast(`Đã cho 1 người nhặt đồ nghỉ, nhận lại ${nf(r)} xu`); }
+    else if (f.dataset.fire === 'dv' && S.driver) { const r = Math.round(DRIVER.cost * REFUND); S.driver = 0; S.dv = null; S.coins += r; toast(`Đã cho tài xế nghỉ, nhận lại ${nf(r)} xu`); }
     else if (f.dataset.fire === 'fm' && S.farmer > 0) { const r = Math.round(FARMER.cost[S.farmer - 1] * REFUND); S.farmer--; S.coins += r; toast(`Đã cho 1 nông dân nghỉ, nhận lại ${nf(r)} xu`); }
     else if (f.dataset.fire === 'fac' && S.fac > 0) { const r = Math.round(WORKER.cost[S.fac - 1] * REFUND); S.fac--; S.coins += r; toast(`Đã cho 1 công nhân nhà máy nghỉ, nhận lại ${nf(r)} xu`); }
     else if (f.dataset.fire === 'gd' && S.guard > 0) { const r = Math.round(GUARD.cost[S.guard - 1] * REFUND); S.guard--; S.coins += r; toast(`Đã cho 1 bảo vệ nghỉ, nhận lại ${nf(r)} xu`); }

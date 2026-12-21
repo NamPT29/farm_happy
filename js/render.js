@@ -326,12 +326,18 @@ function draw() {
   // everything that stands on the ground, back to front
   const list = S.animals.map(a => [a.y, 0, a]).concat(S.bears.map(b => [b.y, 1, b]));
   if (isFree() && S.ex.cho) list.push([S.dog.y, 2, S.dog]);
-  if (isFree()) { for (const w of S.wk) list.push([w.y, 3, w]); for (const w of S.facWk) list.push([w.y, 5, w]); for (const w of S.fm) list.push([w.y, 6, w]); for (const g of S.gd) if (g.st !== 'hosp') list.push([g.y, 4, g]); }
+  if (isFree()) { for (const w of S.wk) list.push([w.y, 3, w]); for (const w of S.facWk) list.push([w.y, 5, w]); for (const w of S.fm) list.push([w.y, 6, w]); if (S.driver && S.dv) list.push([S.dv.y, 7, S.dv]); for (const g of S.gd) if (g.st !== 'hosp') list.push([g.y, 4, g]); }
   list.sort((p, q) => p[0] - q[0]);
   for (const [, t, o] of list) {
     if (t === 0) drawAnimal(o);
     else if (t === 1) drawBear(o);
     else if (t === 4) drawGuard(o);
+    else if (t === 7) {
+      const s = 48, mv = o.job ? Math.abs(Math.sin(S.t * 10)) * 3 : 0;
+      shadow(o.x, o.y + s * 0.42, s * 0.3, 6, 0.25);
+      spr('mechanic', o.x, o.y - mv, s, !o.dirR);
+      if (o.job) label('Đi chợ!', o.x, o.y - 34, 12, '#1f7a1f');
+    }
     else if (t === 6) {
       const s = 50, mv = Math.abs(Math.sin(S.t * 10)) * 3;
       shadow(o.x, o.y + s * 0.42, s * 0.3, 6, 0.25);

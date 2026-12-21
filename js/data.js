@@ -6,7 +6,7 @@ const IMGS = ['chicken', 'duck', 'ewe', 'honeybee', 'cow', 'pig', 'bear', 'dog',
   'red-exclamation-mark', 'droplet', 'package', 'cloud', 'bouquet', 'money-bag',
   'birthday-cake', 'pizza', 'chocolate-bar', 'dress', 'wrapped-gift', 'hamburger', 'glowing-star', 'police-officer',
   'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz', 'worker', 'farmer2',
-  'bow-and-arrow', 'horse', 'elephant', 'person-fencing', 'shield', 'pick', 'gem-stone', 'crown', 'triangular-flag', 'fire', 'hammer', 'ninja', 'trophy', 'skull', 'world-map', 'robot', 'classical-building', 'dagger', 'military-helmet', 'guard'];
+  'bow-and-arrow', 'horse', 'elephant', 'person-fencing', 'shield', 'pick', 'gem-stone', 'crown', 'triangular-flag', 'fire', 'hammer', 'ninja', 'trophy', 'skull', 'world-map', 'robot', 'classical-building', 'dagger', 'military-helmet', 'guard', 'mechanic'];
 const IM = {};
 let imgsLeft = IMGS.length;
 for (const n of IMGS) { const i = new Image(); i.onload = i.onerror = () => { imgsLeft--; }; i.src = 'img/' + n + '.png'; IM[n] = i; }
@@ -76,8 +76,8 @@ const blv = st => (st && st.lv) || 1;
 const btime = id => BUILD[id].time * BLV.speed[blv(S.bld[id]) - 1];
 const bcost = id => Math.round(BUILD[id].price * BLV.cost[blv(S.bld[id]) - 1]);
 const UPG = {
-  kho:   { name: 'Kho hàng',   img: 'package',  vals: [25, 40, 60, 100, 150], cost: [600, 2000, 6000, 15000], unit: 'chỗ chứa' },
-  xe:    { name: 'Xe tải',     img: 'delivery-truck', vals: [20, 30, 45, 70], time: [10, 8, 6, 4], cost: [800, 2500, 7000], unit: 'chỗ' },
+  kho:   { name: 'Kho hàng',   img: 'package',  vals: [25, 40, 60, 100, 150, 220], cost: [600, 2000, 6000, 15000, 40000], unit: 'chỗ chứa' },
+  xe:    { name: 'Xe tải',     img: 'delivery-truck', vals: [20, 30, 45, 70, 110], time: [10, 8, 6, 4, 3], cost: [800, 2500, 7000, 20000], unit: 'chỗ' },
   gieng: { name: 'Giếng nước', img: 'droplet',  vals: [6, 10, 15, 25], cost: [300, 1200, 4000], unit: 'xô nước' },
   dat:   { name: 'Mở rộng trang trại', img: 'construction', vals: ['nhỏ', 'vừa', 'rộng', 'rất rộng'], cost: [4000, 15000, 50000], unit: '' },
 };
@@ -102,6 +102,10 @@ const HIRE = { cost: [1500, 4000, 9000, 18000], speed: [100, 140, 190], speedCos
 const WORKER = { cost: [2000, 5000, 12000, 25000], speed: [105, 145, 200], speedCost: [3500, 9000] };
 // farmers fetch water at the well and plant grass by themselves
 const FARMER = { cost: [1800, 4500, 10000, 22000], speed: [105, 145, 200], speedCost: [3000, 8000] };
+// farmers keep this share of the pasture covered in grass: start planting below lo, stop at hi
+const GRASS_KEEP = { lo: 0.7, hi: 0.8 };
+// a truck driver: when the warehouse is 90% full he loads the best goods and drives to market
+const DRIVER = { cost: 6000, at: 0.9 };
 // guards rush at bears and beat them into a cage; damage starts at 2 (lv1) and doubles each level
 const GUARD = { cost: [3000, 8000, 20000], hit: 0.45, speed: 150, dmgBase: 2, dmgCost: [2000, 5000, 12000, 30000] };
 const guardLv = () => Math.max(1, (S && S.guardLv) || 1);
