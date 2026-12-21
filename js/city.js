@@ -266,6 +266,9 @@ const dmgVs = (u, t) => u.atk * ((EU[u.k].vs && EU[u.k].vs[t.k]) || 1) * (u.lead
 function stepUnit(u, dt) {
   const d = EU[u.k], rng = d.rng * 1.4 + 18;
   u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, (u.lunge || 0) - dt);
+  // soldiers sent to attack stay where the fight ends (they only go home when you call them back);
+  // fort guards and Nhà thủ guards still return to their posts
+  if (u.team > 0 && u.ord && !u.ord.move && u.guard == null && !u.hg) u.post = [u.x, u.y];
   // attack order on a fortress: fight the defenders on the way, then hit the walls
   if (peace() && u.ord && (u.ord.fort != null || u.ord.unit || u.ord.eb)) u.ord = null;
   // soldiers with a general fight whatever is around the general and keep close to him
