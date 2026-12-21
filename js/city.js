@@ -539,15 +539,16 @@ function defRing(c, b, col) {
 // ---- "tổng tiến quân": every free soldier marches on one enemy fortress, and keeps doing so
 // (new recruits included) until it falls. Optionally 20 stay home around the Nhà thủ.
 const HOME_KEEP = 20;
-const homeDef = () => { const [hx, hy] = isoXY(...HOME); return CT.b.filter(b => b.k === 'nhathu' && !b.ruin).sort((a, b) => Math.hypot(...isoXY(a.i, a.j).map((v, q) => v - [hx, hy][q])) - Math.hypot(...isoXY(b.i, b.j).map((v, q) => v - [hx, hy][q])))[0]; };
-const homeGuards = () => UN.filter(u => u.team > 0 && u.hp > 0 && u.hg);
+const homeDefs = () => CT.b.filter(b => b.k === 'nhathu' && !b.ruin);
+const defKey = b => b.i + ',' + b.j;
+const homeGuards = d => UN.filter(u => u.team > 0 && u.hp > 0 && u.hg && (!d || u.hg === defKey(d)));
 function startAssault(ci, keep) {
   if (peace()) { toast('🕊 Đang hòa bình, tắt Hòa bình rồi mới tổng tiến quân được'); return; }
-  if (keep && !homeDef()) { toast('Chưa có Nhà thủ. Xây Nhà thủ trước để giữ 20 lính ở nhà.'); return; }
+  if (keep && !homeDefs().length) { toast('Chưa có Nhà thủ. Xây Nhà thủ trước để giữ 20 lính ở nhà.'); return; }
   CT.assault = { ci, keep: keep ? HOME_KEEP : 0 };
   if (!keep) for (const u of UN) u.hg = false;
   CT.asT = 0; assaultTick(true); saveCity(); cSideKey = '';
-  toast(keep ? `⚔️ Giữ ${HOME_KEEP} lính ở Nhà thủ, còn lại tổng tiến quân vào ${CAMPS[ci].name}!` : `⚔️ Tổng tiến quân vào ${CAMPS[ci].name}!`);
+  toast(keep ? `⚔️ Giữ ${HOME_KEEP} lính ở mỗi Nhà thủ, còn lại tổng tiến quân vào ${CAMPS[ci].name}!` : `⚔️ Tổng tiến quân vào ${CAMPS[ci].name}!`);
 }
 function stopAssault(msg) { if (!CT.assault) return; CT.assault = null; saveCity(); cSideKey = ''; if (msg) toast(msg); }
 function assaultTick(now) {
@@ -557,13 +558,17 @@ function assaultTick(now) {
   // free = not guarding a taken fort, not following a general (the general himself goes)
   const free = UN.filter(u => u.team > 0 && u.hp > 0 && u.guard == null && !u.lead);
   if (A.keep) {
-    const d = homeDef(); if (!d) { A.keep = 0; return; }
-    const [dx, dy] = isoXY(d.i, d.j);
-    let g = homeGuards();
-    if (g.length < A.keep) {
+    const defs = homeDefs(), keys = new Set(defs.map(defKey));
+    if (!defs.length) { A.keep = 0; return; }
+    for (const u of homeGuards()) if (!keys.has(u.hg)) u.hg = false; // its Nhà thủ is gone
+    // every Nhà thủ keeps its own 20 soldiers; the nearest free soldiers fill the gaps
+    for (const d of defs) {
+      const [dx, dy] = isoXY(d.i, d.j), g = homeGuards(d);
+      if (g.length > A.keep) { for (const u of g.slice(A.keep)) u.hg = false; continue; }
+      if (g.length === A.keep) continue;
       const cand = free.filter(u => !u.hg && u.k !== 'tuong' && !(u.ord && u.ord.fort === A.ci && Math.hypot(...fortXY(A.ci).map((v, q) => v - [u.x, u.y][q])) < 600)).sort((a, b) => Math.hypot(a.x - dx, a.y - dy) - Math.hypot(b.x - dx, b.y - dy));
-      for (const u of cand.slice(0, A.keep - g.length)) { const a = rnd(0, 6.28), r = rnd(60, 200); u.hg = true; u.ord = { move: [dx + Math.cos(a) * r, dy + 40 + Math.sin(a) * r * 0.55] }; }
-    } else if (g.length > A.keep) for (const u of g.slice(A.keep)) u.hg = false;
+      for (const u of cand.slice(0, A.keep - g.length)) { const a = rnd(0, 6.28), r = rnd(60, 200); u.hg = defKey(d); u.ord = { move: [dx + Math.cos(a) * r, dy + 40 + Math.sin(a) * r * 0.55] }; }
+    }
   }
   for (const u of free) if (!u.hg && (!u.ord || u.ord.move) && !(u.ord && u.ord.fort === A.ci)) { if (u.ord && u.ord.move && !now) continue; u.ord = { fort: A.ci }; u.sel = false; }
 }
@@ -573,9 +578,9 @@ function openFort(ci) {
   $('cbTitle').textContent = C.name;
   const mil = ebOf(ci).filter(ebMil).length;
   let html = `<div class="row"><img class="ic" src="img/japanese-castle.png" alt=""><span class="nm">Thành còn ${nf(st.hp)}/${nf(C.hp)} máu · khoảng ${UN.filter(u => u.team < 0 && u.camp === ci && !u.raid).length} quân giữ · ${ebOf(ci).length} nhà (${mil} nhà lính)<br><small>Hạ thành thưởng ${nf(C.reward)} xu và được xây ở vùng này.</small></span></div>`;
-  if (A && A.ci === ci) html += `<div class="row"><span class="nm">⚔️ Đang tổng tiến quân vào thành này${A.keep ? `, giữ ${A.keep} lính ở Nhà thủ (${homeGuards().length}/${A.keep})` : ''}</span><button class="btn s" id="asStop">Dừng</button></div>`;
+  if (A && A.ci === ci) html += `<div class="row"><span class="nm">⚔️ Đang tổng tiến quân vào thành này${A.keep ? `, giữ ${A.keep} lính ở mỗi Nhà thủ (${homeGuards().length}/${A.keep * homeDefs().length})` : ''}</span><button class="btn s" id="asStop">Dừng</button></div>`;
   html += `<div class="row"><span class="nm">⚔️ Tổng tiến quân<br><small>Toàn bộ ${free} quân rảnh (trừ quân giữ thành và quân theo tướng, tướng thì đi cùng cả đạo) kéo vào đánh, lính mới luyện xong cũng tự ra đánh liên tục cho tới khi hạ thành.</small></span><button class="btn" id="asAll">Tổng tiến quân</button></div>`;
-  html += `<div class="row"><span class="nm">🛡 Giữ ${HOME_KEEP} lính ở Nhà thủ, còn lại tấn công<br><small>${homeDef() ? `${HOME_KEEP} lính đứng quanh Nhà thủ gần Tòa thị chính nhất, thiếu thì lính mới bổ sung trước, phần còn lại liên tục ra đánh.` : 'Cần xây Nhà thủ trước.'}</small></span><button class="btn g" id="asKeep" ${homeDef() ? '' : 'disabled'}>Giữ ${HOME_KEEP} + tấn công</button></div>`;
+  html += `<div class="row"><span class="nm">🛡 Giữ ${HOME_KEEP} lính ở mỗi Nhà thủ, còn lại tấn công<br><small>${homeDefs().length ? `Mỗi Nhà thủ (đang có ${homeDefs().length}) giữ ${HOME_KEEP} lính đứng quanh, cần ${HOME_KEEP * homeDefs().length} lính. Thiếu thì lính mới bổ sung trước, phần còn lại liên tục ra đánh.` : 'Cần xây Nhà thủ trước.'}</small></span><button class="btn g" id="asKeep" ${homeDefs().length ? '' : 'disabled'}>Giữ ${HOME_KEEP} + tấn công</button></div>`;
   $('cbRows').innerHTML = html;
   openM('mCB');
 }
