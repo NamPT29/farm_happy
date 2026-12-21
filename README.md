@@ -32,5 +32,7 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Giặc hồi quân, tự sửa thành và định kỳ kéo quân đến đốt phá nhà cửa; nhà bị phá phải sửa.
 - Mỗi nhà lính có nút Tự động xuất quân (bật/tắt riêng): tự luyện lính luân phiên, luôn giữ lại 10.000 xu.
 - Nếu nhà không có quân giữ, giặc đứng trong vòng quanh Tòa thị chính 25 giây sẽ cướp 20% xu (tối đa 300.000) và đốt Tòa thị chính.
+- Nút 🕊 Hòa bình (bảng bên phải): bật thì giặc, phiến quân rút về và không đánh nữa, ta cũng không đánh được giặc; tháp canh nghỉ. Mỗi lần đổi chế độ phải chờ 60 giây, tắt hòa bình thì 90 giây sau giặc mới kéo đến.
+- Giá lính: kiếm sĩ 1.500, giáo binh 1.800, cung thủ 2.000, kỵ binh 4.500, voi chiến 12.000 xu (lương 1%/phút).
 - Phiến quân định kỳ kéo đến các thành đã chiếm; thành không có quân ta đứng trong vòng tròn 25 giây sẽ bị chiếm lại.
 - Xu dùng chung với nông trại; khi ở Map 4 nông trại vẫn tự sản xuất.

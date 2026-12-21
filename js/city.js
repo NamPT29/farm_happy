@@ -43,8 +43,8 @@ const CAP_SEC = 120; // a building holds at most this many seconds of income
 const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * (1 + 0.5 * (b.lv - 1)));
 // troops are expensive here; upkeep is charged every minute
 const CU = {
-  kiem: { cost: 3000,  train: 6 },  giao: { cost: 3500, train: 7 }, cung: { cost: 4000, train: 8 },
-  ky:   { cost: 9000,  train: 12 }, voi:  { cost: 25000, train: 20 },
+  kiem: { cost: 1500,  train: 6 },  giao: { cost: 1800, train: 7 }, cung: { cost: 2000, train: 8 },
+  ky:   { cost: 4500,  train: 12 }, voi:  { cost: 12000, train: 20 },
 };
 const UPKEEP = 0.01, TOWER_RNG = 270, SIGHT = 230;
 // enemy armies (weakest first); c = fortress tile, m = troop strength multiplier, g = garrison
@@ -193,6 +193,7 @@ function takeCamp(ci) {
   eMsg(left ? `Đã chiếm ${C.name}!` : 'Bạn đã thống nhất cả vùng đất!', `Thưởng ${nf(C.reward)} xu. Vùng đất quanh ${C.name} giờ là của bạn, có thể xây nhà cửa ở đó.` + (left ? ` Còn ${left} đạo quân giặc, chúng sẽ kéo quân đến trả thù.` : ''), [['Tiếp tục', 'g', () => {}]]);
 }
 function nearestFoe(u, range) {
+  if (peace()) return null;
   let best = null, bd = range;
   for (const o of UN) { if (o.team === u.team || o.hp <= 0) continue; const d = Math.hypot(o.x - u.x, (o.y - u.y) * 1.4); if (d < bd) { bd = d; best = o; } }
   return best;
@@ -217,6 +218,7 @@ function stepUnit(u, dt) {
   const d = EU[u.k], rng = d.rng * 1.4 + 18;
   u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, (u.lunge || 0) - dt);
   // attack order on a fortress: fight the defenders on the way, then hit the walls
+  if (peace() && u.ord && (u.ord.fort != null || u.ord.unit)) u.ord = null;
   if (u.team > 0 && u.ord && u.ord.fort != null) {
     if (!fortAlive(u.ord.fort)) { u.ord = null; return; }
     const near = nearestFoe(u, SIGHT);
@@ -257,6 +259,7 @@ function stepUnit(u, dt) {
   stepTo(u, ...u.post, dt);
 }
 function towers(dt) {
+  if (peace()) return;
   for (const b of CT.b) {
     const T = CB[b.k].tower; if (!T || b.ruin) continue;
     b.cd = (b.cd || 0) - dt; if (b.cd > 0) continue;
@@ -270,6 +273,25 @@ function towers(dt) {
 }
 // rebels march on a fortress you took; if nobody of yours guards it they take the region back
 const CAPTURE_SEC = 25, GUARD_R = 260;
+// peace mode: nobody attacks anybody; raids and rebels stop, the city just grows
+const PEACE_CD = 60;
+const peace = () => !!CT.peace;
+function setPeace(on) {
+  if (on === peace()) return;
+  if ((CT.peaceCd || 0) > 0) { toast(`Vừa đổi chế độ, chờ ${Math.ceil(CT.peaceCd)} giây nữa`); return; }
+  CT.peace = on; CT.peaceCd = PEACE_CD;
+  if (on) {
+    // raiders and rebels go home, your troops stand down
+    UN = UN.filter(u => !(u.team < 0 && (u.raid || u.rebel != null)));
+    for (const u of UN) if (u.ord && (u.ord.fort != null || u.ord.unit)) u.ord = null;
+    CT.camps.forEach(c => c.cap = 0); CT.homeCap = 0;
+    toast('🕊 Đã làm hòa: giặc không đánh ta, ta cũng không đánh giặc');
+  } else {
+    CT.raidT = Math.max(CT.raidT, 90); CT.rebT = Math.max(CT.rebT ?? 200, 120);
+    toast('⚔️ Hết hòa bình! Giặc sẽ kéo quân đến sau 90 giây');
+  }
+  saveCity(); cSideKey = ''; sfx('pop');
+}
 function launchRebels() {
   const taken = CAMPS.map((_, i) => i).filter(i => !fortAlive(i));
   if (!taken.length) return false;
@@ -359,14 +381,15 @@ function warUpdate(dt) {
     });
   }
   CT.arT = (CT.arT || 1) - dt; if (CT.arT <= 0) { CT.arT = 1; autoRecruit(); }
-  if (CT.camps.some(c => c.dead)) {
+  CT.peaceCd = Math.max(0, (CT.peaceCd || 0) - dt);
+  if (!peace() && CT.camps.some(c => c.dead)) {
     CT.rebT = (CT.rebT ?? 200) - dt;
     if (CT.rebT <= 30 && CT.rebT + dt > 30) toast('⚠️ Có tin phiến quân sắp kéo đến các thành đã chiếm!');
     if (CT.rebT <= 0) { CT.rebT = rnd(150, 260); launchRebels(); }
   }
-  rebelCapture(dt); homeSiege(dt);
+  if (!peace()) { rebelCapture(dt); homeSiege(dt); }
   const before = CT.raidT;
-  CT.raidT -= dt;
+  if (!peace()) CT.raidT -= dt;
   if (before > 30 && CT.raidT <= 30 && CT.camps.some(c => !c.dead)) toast('⚠️ Giặc sắp kéo quân đến đánh trong 30 giây!');
   if (CT.raidT <= 0) { CT.raidT = Math.max(60, 150 - CT.t / 30); launchRaid(); }
   // upkeep
@@ -385,7 +408,7 @@ function warUpdate(dt) {
     const u = UN[k]; if (u.hp > 0) continue;
     UN.splice(k, 1);
     CFX.push({ t: 'img', img: 'skull', x: u.x, y: u.y - 20, life: 0.7, s: 30, vy: -30 });
-    if (u.team < 0) { const g = Math.round(CU[u.k].cost * 0.15 * CAMPS[u.camp].m); addGold(g); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
+    if (u.team < 0) { const g = Math.round(CU[u.k].cost * 0.3 * CAMPS[u.camp].m); addGold(g); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
     else cSideKey = '';
   }
 }
@@ -644,6 +667,7 @@ function cityClick(wx, wy) {
   const fort = CAMPS.findIndex((C, ci) => { if (!fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 100 && wy > y - 180 && wy < y + 40; });
   if (hitU && hitU.team > 0) { hitU.sel = !hitU.sel; return; }
   if (sel.length) {
+    if (peace() && (fort >= 0 || (hitU && hitU.team < 0))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong bảng bên phải để đánh.'); return; }
     if (hitU && hitU.team < 0) { for (const u of sel) u.ord = { unit: hitU }; toast(`Tấn công ${EU[hitU.k].name} giặc!`); return; }
     if (fort >= 0) { for (const u of sel) u.ord = { fort }; toast(`Toàn quân đánh ${CAMPS[fort].name}!`); return; }
     if (!walkable(wx, wy)) { toast('Quân bộ không đi trên biển được'); return; }
@@ -711,14 +735,14 @@ function cHud() {
   $('cPop').innerHTML = `${ic('bust-in-silhouette')} ${nf(cPop())} dân`;
   $('cJoy').innerHTML = `😊 ${cJoy()} (+${Math.round((joyMul() - 1) * 100)}%)`;
   $('cInc').innerHTML = `${ic('money-bag')} ${nf(cInc() * 60)}/phút`;
-  $('cGar').innerHTML = `<span class="pill">🛡 ${mine}/${armyCap()} quân · <span style="color:#c8372d">⚔ ${foes} giặc</span>${CT.camps.some(c => !c.dead) ? ' · giặc đánh nhà sau ' + mmss(Math.max(0, CT.raidT)) : ''}${CT.camps.some(c => c.dead) ? ' · phiến quân sau ' + mmss(Math.max(0, CT.rebT ?? 200)) : ''}</span><span class="pill">${ic('castle')} ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành</span>`;
+  $('cGar').innerHTML = `<span class="pill">🛡 ${mine}/${armyCap()} quân · <span style="color:#c8372d">⚔ ${foes} giặc</span>${peace() ? ' · 🕊 đang hòa bình' : ''}${!peace() && CT.camps.some(c => !c.dead) ? ' · giặc đánh nhà sau ' + mmss(Math.max(0, CT.raidT)) : ''}${!peace() && CT.camps.some(c => c.dead) ? ' · phiến quân sau ' + mmss(Math.max(0, CT.rebT ?? 200)) : ''}</span><span class="pill">${ic('castle')} ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành</span>`;
   const pend = Math.floor(CT.b.reduce((s, b) => s + (b.c || 0), 0)), pop = cPop();
-  const key = [cSel, cMode, Math.floor(gold() / 500), pop, pend > 0, mine, CT.camps.filter(c => c.dead).length].join();
+  const key = [peace(), cSel, cMode, Math.floor(gold() / 500), pop, pend > 0, mine, CT.camps.filter(c => c.dead).length].join();
   if (key === cSideKey) { const cb = $('cCollect'); if (cb) cb.querySelector('.p').textContent = nf(pend); return; }
   cSideKey = key;
   let html = `<button class="btn g" id="cCollect">${ic('coin')} Thu tiền <span class="p">${nf(pend)}</span></button>
     <h3>Quân đội</h3><button class="btn" data-cm="all">${ic('crossed-swords')} Chọn toàn quân <span class="p">${mine}</span></button>
-    <button class="btn s" data-cm="home">🏠 Gọi quân về thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
+    <button class="btn ${peace() ? 'g' : 's'}" data-cm="peace">🕊 Hòa bình: ${peace() ? 'BẬT' : 'TẮT'}</button><button class="btn s" data-cm="home">🏠 Gọi quân về thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
   for (const [cat, title] of CCAT) {
     html += `<h3>${title}</h3>` + Object.keys(CB).filter(k => CB[k].cat === cat).map(k => {
       const d = CB[k], lock = d.req && pop < d.req, on = cMode === 'build' && cSel === k;
@@ -734,7 +758,8 @@ $('cSide').addEventListener('click', e => {
   if (b) { if (b.hasAttribute('data-locked')) { toast(`${CB[b.dataset.cb].name} mở khi thành phố có ${CB[b.dataset.cb].req} dân`); return; } for (const u of UN) u.sel = false; cSel = b.dataset.cb; cMode = 'build'; cSideKey = ''; cHud(); return; }
   const m = e.target.closest('[data-cm]'); if (!m) return;
   const w = m.dataset.cm;
-  if (w === 'all') selectAll();
+  if (w === 'peace') setPeace(!peace());
+  else if (w === 'all') selectAll();
   else if (w === 'home') { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); myUnits().forEach((u, q) => { u.sel = false; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); toast('Toàn quân rút về giữ thành'); }
   else if (w === 'rally') { cMode = cMode === 'rally' ? 'build' : 'rally'; if (cMode === 'rally') toast('Bấm vào bản đồ để đặt điểm tập kết'); }
   else cMode = cMode === 'del' ? 'build' : 'del';
@@ -754,7 +779,7 @@ function enterCity() {
   requestAnimationFrame(() => { cfit(); const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); cLook(x, y); cHud(); });
   if (!CT.seen) {
     CT.seen = true; saveCity();
-    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất còn lại do 6 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm vào nhà lính để bật Tự động xuất quân. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
+    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất còn lại do 6 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm vào nhà lính để bật Tự động xuất quân. Muốn yên ổn xây thành phố thì bật 🕊 Hòa bình: giặc thôi đánh ta và ta cũng không đánh được giặc. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
       [['Bắt đầu', 'g', () => {}]]);
   }
 }
