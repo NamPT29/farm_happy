@@ -1,7 +1,23 @@
 // ================= save =================
 let save = { unlocked: 0, stars: [] };
-const FREE_KEY = 'nongtrai_tudo';
+let FREE_KEY = 'nongtrai_tudo', FARM_SLOT = 1;
 let freeData = null;
+// one coin purse shared by every map (farms, empire, city)
+const PURSE_KEY = 'nongtrai_vi';
+let purse = 0, purseSet = false;
+function loadPurse() {
+  try { const v = JSON.parse(localStorage.getItem(PURSE_KEY) || 'null'); if (typeof v === 'number') { purse = v; purseSet = true; return; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem('nongtrai_tudo') || 'null'); if (d && typeof d.coins === 'number') { purse = d.coins; purseSet = true; } } catch (e) {}
+}
+function writePurse() { purseSet = true; try { localStorage.setItem(PURSE_KEY, JSON.stringify(Math.round(purse))); } catch (e) {} }
+const map1Data = () => { if (FARM_SLOT === 1) return freeData; try { return JSON.parse(localStorage.getItem('nongtrai_tudo') || 'null'); } catch (e) { return null; } };
+// switch which farm save (map 1 or map 3) the farm screen uses
+function useFarm(slot) {
+  if (FARM_SLOT === slot) return;
+  if (S && S.mode === 'free') { saveFree(); S = null; }
+  FARM_SLOT = slot; FREE_KEY = slot === 3 ? 'nongtrai_tudo_m3' : 'nongtrai_tudo';
+  loadFree();
+}
 function loadSave() {
   const hot = window.claude?.hot?.data;
   if (hot && hot.save) { save = hot.save; return; }
@@ -23,6 +39,7 @@ function saveFree() {
   if (!isFree()) return;
   freeData = freeSnap();
   try { localStorage.setItem(FREE_KEY, JSON.stringify(freeData)); } catch (e) {}
+  purse = S.coins; writePurse();
 }
 function loadFree() {
   const hot = window.claude?.hot?.data;
@@ -109,6 +126,7 @@ function newFree(d) {
     for (const [k, n] of Object.entries(FREE_L.animals)) for (let j = 0; j < n; j++) spawnAnimal(k);
     for (let j = 0; j < 3; j++) plant(rnd(PX0 + 60, PX1 - 60), rnd(PY0 + 50, PY1 - 50), true);
   }
+  if (purseSet) S.coins = purse; else { purse = S.coins; writePurse(); }
   buildShop(); updateHud();
 }
 function mkAnimal(k, x, y, hunger = 1, prog = rnd(0, 3), hp) {

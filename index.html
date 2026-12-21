@@ -18,6 +18,10 @@
   <p class="hero">Trồng cỏ, chăn nuôi, chế biến hàng và chở ra chợ bán. Làm giàu để mua nhà, mua xe và mở rộng trang trại.</p>
   <button class="free" id="freeBtn"><img src="img/house-with-garden.png" alt=""><span><b>Nông trại của tôi</b><small id="freeSub"></small></span></button>
   <button class="free emp" id="empBtn"><img src="img/castle.png" alt=""><span><b>Map 2: Đế chế</b><small id="empSub"></small></span></button>
+  <div class="maps">
+    <button class="free m3" id="m3Btn"><img src="img/sheaf-of-rice.png" alt=""><span><b>Map 3: Thung lũng Lúa</b><small id="m3Sub"></small></span></button>
+    <button class="free m4" id="m4Btn"><img src="img/cityscape.png" alt=""><span><b>Map 4: Thành phố Biển</b><small id="m4Sub"></small></span></button>
+  </div>
   <h2 class="sub">Chơi theo màn</h2>
   <div id="levels"></div>
   <div class="acts"><button class="btn s" id="dataBtn">Xuất / Nhập dữ liệu</button><button class="btn s" id="howBtn">Cách chơi</button></div>
@@ -82,9 +86,47 @@
     </aside>
   </div>
 </section>
+
+<section id="city" class="frame" hidden>
+  <div class="bar hud">
+    <span class="pill" id="cMoney"></span>
+    <span class="pill" id="cPop"></span>
+    <span class="pill" id="cJoy"></span>
+    <span class="pill" id="cInc"></span>
+    <span id="cGar"></span>
+  </div>
+  <div class="main">
+    <div class="stage" id="cStage" style="background:#2a7fb3">
+      <canvas id="ccv" aria-label="Thành phố biển"></canvas>
+      <div class="zoom">
+        <button id="cOut" aria-label="Thu nhỏ">−</button>
+        <button id="cIn" aria-label="Phóng to">+</button>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="grp" id="cSide"></div>
+      <div class="grp">
+        <button class="btn s autoBtn" aria-pressed="false">🤖 Tự động: tắt</button>
+        <button class="btn s" id="cMenuBtn">Về menu</button>
+      </div>
+    </aside>
+  </div>
+</section>
 </div>
 
 <div id="toast"></div>
+
+<div class="modal" id="mGar"><div class="card">
+  <h2>Quân đồn trú</h2>
+  <div id="garRows"></div>
+  <div class="acts"><button class="btn g" data-close="mGar">Xong</button></div>
+</div></div>
+
+<div class="modal" id="mCB"><div class="card">
+  <h2 id="cbTitle"></h2>
+  <div id="cbRows"></div>
+  <div class="acts"><button class="btn g" data-close="mCB">Xong</button></div>
+</div></div>
 
 <div class="modal" id="mEBld"><div class="card">
   <h2>Xây dựng đế chế</h2>
@@ -234,6 +276,8 @@
 <script src="js/audio.js"></script>
 <script src="js/auto.js"></script>
 <script src="js/empire.js"></script>
+<script src="js/world.js"></script>
+<script src="js/city.js"></script>
 <script src="js/screens.js"></script>
 </body>
 </html>

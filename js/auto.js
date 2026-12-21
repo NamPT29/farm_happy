@@ -3,6 +3,7 @@
 // factories, fights predators and sends the truck. With it on, the game keeps running even
 // while the browser tab is in the background (see bgTick in screens.js).
 const AUTO = { on: false, t: 0, truckWait: 0 };
+let FARM_BG = false; // the farm runs itself while the player is on another map
 try { AUTO.on = localStorage.getItem('nongtrai_auto') === '1'; } catch (e) {}
 function setAuto(on) {
   AUTO.on = on;
@@ -53,7 +54,7 @@ function autoPlant() {
   plant(empty[0][0], empty[0][1]);
 }
 function autoPlay(dt) {
-  if (!AUTO.on || !S || S.done) return;
+  if (!(AUTO.on || FARM_BG) || !S || S.done) return;
   AUTO.t -= dt; AUTO.truckWait += dt;
   if (AUTO.t > 0) return;
   AUTO.t = 0.35;

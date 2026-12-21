@@ -3,7 +3,7 @@
 // an elephant camp, a gold mine, a watchtower, a forge and walls, recruit troops and march them
 // against ten enemy strongholds. Coins are shared with "Nông trại của tôi".
 const EMP_KEY = 'nongtrai_deche';
-const EMP_OPEN_COST = 20000, ARMY_MAX = 60;
+const EMP_OPEN_COST = 20000, ARMY_MAX = 70;
 const EW = 2400, EH = 540, LANE0 = 312, LANE1 = 478;
 const MYX = 120, MYF = 225, FOX = EW - 120, FOF = EW - 225, HOLD_X = 700;
 // troops; vs = damage multiplier against a troop kind, vsB = against buildings
@@ -16,26 +16,27 @@ const EU = {
 };
 // buildings; lv 0 = not built yet, cost[i] = price to reach level i+1
 const EB = {
-  linh:  { name: 'Nhà lính',    img: 'crossed-swords', cost: [5000, 12000, 30000],  desc: l => `Tuyển Kiếm sĩ${l >= 2 ? ', Giáo binh' : ' (cấp 2 mở Giáo binh)'}. Mỗi cấp: lính trâu hơn 20%, luyện nhanh hơn` },
-  cung:  { name: 'Nhà cung',    img: 'bow-and-arrow',  cost: [8000, 18000, 40000],  desc: () => 'Tuyển Cung thủ. Mỗi cấp: trâu hơn 20%, luyện nhanh hơn' },
-  ngua:  { name: 'Chuồng ngựa', img: 'horse',          cost: [20000, 40000, 80000], desc: () => 'Tuyển Kỵ binh. Mỗi cấp: trâu hơn 20%, luyện nhanh hơn' },
-  voi:   { name: 'Trại voi',    img: 'elephant',       cost: [50000, 90000, 160000], desc: () => 'Tuyển Voi chiến. Mỗi cấp: trâu hơn 20%, luyện nhanh hơn' },
+  linh:  { name: 'Nhà lính',    img: 'crossed-swords', cost: [5000, 12000, 30000, 70000, 140000],  desc: l => `Tuyển Kiếm sĩ${l >= 2 ? ', Giáo binh' : ' (cấp 2 mở Giáo binh)'}. Mỗi cấp: lính trâu hơn 20%, luyện nhanh hơn` },
+  cung:  { name: 'Nhà cung',    img: 'bow-and-arrow',  cost: [8000, 18000, 40000, 90000, 170000],  desc: () => 'Tuyển Cung thủ. Mỗi cấp: trâu hơn 20%, luyện nhanh hơn' },
+  ngua:  { name: 'Chuồng ngựa', img: 'horse',          cost: [20000, 40000, 80000, 160000, 280000], desc: () => 'Tuyển Kỵ binh. Mỗi cấp: trâu hơn 20%, luyện nhanh hơn' },
+  voi:   { name: 'Trại voi',    img: 'elephant',       cost: [50000, 90000, 160000, 280000, 450000], desc: () => 'Tuyển Voi chiến. Mỗi cấp: trâu hơn 20%, luyện nhanh hơn' },
   mo:    { name: 'Mỏ vàng',     img: 'pick',           cost: [10000, 20000, 40000, 80000], vals: [3, 6, 10, 16], desc: l => `Đào thêm xu trong lúc đánh trận: ${l ? EB.mo.vals[l - 1] : 0} xu/giây` + (l < 4 ? ` (cấp ${l + 1}: ${EB.mo.vals[l]} xu/giây)` : '') },
-  thap:  { name: 'Tháp canh',   img: 'shield',         cost: [15000, 30000, 60000], vals: [14, 24, 40], desc: l => `Bắn tên vào giặc đến gần thành: ${l ? EB.thap.vals[l - 1] : 0} sát thương` + (l < 3 ? ` (cấp ${l + 1}: ${EB.thap.vals[l]})` : '') },
-  ren:   { name: 'Lò rèn',      img: 'hammer',         cost: [12000, 25000, 50000, 100000], desc: l => `Rèn vũ khí: quân ta +${l * 15}% sức đánh` + (l < 4 ? ` (cấp ${l + 1}: +${(l + 1) * 15}%)` : '') },
-  tuong: { name: 'Tường thành', img: 'castle',         cost: [10000, 25000, 50000], vals: [1500, 2500, 4000, 6500], desc: l => `Máu thành: ${nf(EB.tuong.vals[l])}` + (l < 3 ? ` (cấp ${l + 1}: ${nf(EB.tuong.vals[l + 1])})` : '') },
+  thap:  { name: 'Tháp canh',   img: 'shield',         cost: [15000, 30000, 60000, 120000, 240000], vals: [14, 24, 40, 60, 90], desc: l => `Bắn tên vào giặc đến gần thành: ${l ? EB.thap.vals[l - 1] : 0} sát thương` + (l < 5 ? ` (cấp ${l + 1}: ${EB.thap.vals[l]})` : '') },
+  ren:   { name: 'Lò rèn',      img: 'hammer',         cost: [12000, 25000, 50000, 100000, 180000, 300000], desc: l => `Rèn vũ khí: quân ta +${l * 15}% sức đánh` + (l < 6 ? ` (cấp ${l + 1}: +${(l + 1) * 15}%)` : '') },
+  tuong: { name: 'Tường thành', img: 'castle',         cost: [10000, 25000, 50000, 100000, 200000], vals: [1500, 2500, 4000, 6500, 9500, 13000], desc: l => `Máu thành: ${nf(EB.tuong.vals[l])}` + (l < 5 ? ` (cấp ${l + 1}: ${nf(EB.tuong.vals[l + 1])})` : '') },
 };
+// enemy strongholds; m multiplies enemy troop health and damage, wave = big attack every N seconds
 const ESTAGE = [
-  { name: 'Đồn giặc cỏ',          hp: 1000, m: 1.0,  types: ['kiem'],                             cd: 10, grp: [1, 2], reward: 4000 },
-  { name: 'Trại cung thủ',        hp: 1400, m: 1.05, types: ['kiem', 'cung'],                     cd: 9,  grp: [1, 2], reward: 6000 },
-  { name: 'Làng Đá Xám',          hp: 1900, m: 1.1,  types: ['kiem', 'giao', 'cung'],             cd: 9,  grp: [1, 3], reward: 9000,  tower: 10 },
-  { name: 'Đèo Gió Hú',           hp: 2500, m: 1.2,  types: ['kiem', 'cung', 'ky'],               cd: 9,  grp: [2, 3], reward: 13000, tower: 12 },
-  { name: 'Pháo đài Sông Đen',    hp: 3200, m: 1.3,  types: ['kiem', 'giao', 'cung', 'ky'],       cd: 8,  grp: [2, 3], reward: 18000, tower: 15 },
-  { name: 'Thành Lửa Đỏ',         hp: 4000, m: 1.4,  types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 8,  grp: [2, 4], reward: 25000, tower: 18 },
-  { name: 'Hẻm Núi Sắt',          hp: 5000, m: 1.55, types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 8,  grp: [2, 4], reward: 34000, tower: 22 },
-  { name: 'Kinh thành Bóng Đêm',  hp: 6200, m: 1.7,  types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 7,  grp: [3, 4], reward: 45000, tower: 26 },
-  { name: 'Cung điện Băng Giá',   hp: 7500, m: 1.85, types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 7,  grp: [3, 5], reward: 60000, tower: 30 },
-  { name: 'Hoàng thành Đế Vương', hp: 9000, m: 2.0,  types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 6,  grp: [3, 5], reward: 80000, tower: 36 },
+  { name: 'Đồn giặc cỏ',          hp: 1600,  m: 1.15, types: ['kiem', 'cung'],                     cd: 8, grp: [1, 3], reward: 5000,  wave: 90 },
+  { name: 'Trại cung thủ',        hp: 2300,  m: 1.3,  types: ['kiem', 'cung'],                     cd: 8, grp: [2, 3], reward: 8000,  wave: 80, tower: 12 },
+  { name: 'Làng Đá Xám',          hp: 3100,  m: 1.45, types: ['kiem', 'giao', 'cung'],             cd: 7, grp: [2, 4], reward: 12000, wave: 75, tower: 16 },
+  { name: 'Đèo Gió Hú',           hp: 4000,  m: 1.6,  types: ['kiem', 'cung', 'ky'],               cd: 7, grp: [2, 4], reward: 17000, wave: 70, tower: 20 },
+  { name: 'Pháo đài Sông Đen',    hp: 5200,  m: 1.8,  types: ['kiem', 'giao', 'cung', 'ky'],       cd: 7, grp: [3, 4], reward: 24000, wave: 65, tower: 24 },
+  { name: 'Thành Lửa Đỏ',         hp: 6500,  m: 1.9,  types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 6, grp: [3, 5], reward: 33000, wave: 60, tower: 28 },
+  { name: 'Hẻm Núi Sắt',          hp: 8000,  m: 2.05, types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 6, grp: [3, 5], reward: 45000, wave: 55, tower: 34 },
+  { name: 'Kinh thành Bóng Đêm',  hp: 10000, m: 1.95, types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 6, grp: [4, 5], reward: 60000, wave: 50, tower: 40 },
+  { name: 'Cung điện Băng Giá',   hp: 12500, m: 2.05, types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 5, grp: [4, 6], reward: 80000, wave: 50, tower: 46 },
+  { name: 'Hoàng thành Đế Vương', hp: 15000, m: 2.15, types: ['kiem', 'giao', 'cung', 'ky', 'voi'], cd: 5, grp: [4, 6], reward: 110000, wave: 45, tower: 54 },
 ];
 
 // ---- progress (buildings and cleared strongholds) and the shared coin purse
@@ -44,22 +45,19 @@ try { const p = JSON.parse(localStorage.getItem(EMP_KEY) || 'null'); if (p && ty
 const saveEP = () => { try { localStorage.setItem(EMP_KEY, JSON.stringify(EP)); } catch (e) {} };
 const ebl = k => EP.b[k] || 0;
 const farmLive = () => S && S.mode === 'free';
-const gold = () => farmLive() ? S.coins : (freeData ? freeData.coins : 0);
-function addGold(n) { if (farmLive()) S.coins += n; else if (freeData) freeData.coins += n; }
-function saveGold() {
-  if (farmLive()) saveFree();
-  else if (freeData) try { localStorage.setItem(FREE_KEY, JSON.stringify(freeData)); } catch (e) {}
-}
-const empCanOpen = () => (save.stars[LEVELS.length - 1] || 0) > 0 || !!(freeData && freeData.flv >= FLV_COST.length);
+const gold = () => farmLive() ? S.coins : purse;
+function addGold(n) { if (farmLive()) S.coins += n; else purse += n; }
+function saveGold() { if (farmLive()) saveFree(); else writePurse(); }
+const empCanOpen = () => { const d = map1Data(); return (save.stars[LEVELS.length - 1] || 0) > 0 || !!(d && d.flv >= FLV_COST.length); };
 const mineInc = () => ebl('mo') ? EB.mo.vals[ebl('mo') - 1] : 0;
 const trainTime = k => EU[k].train * (1 - 0.15 * (ebl(EU[k].b) - 1));
 const canRecruit = k => ebl(EU[k].b) >= EU[k].blv;
 
 // ---- battle state
 let E = null;
-function newBattle(i) {
+function newBattle(i, retake) {
   const st = ESTAGE[i], my = EB.tuong.vals[ebl('tuong')];
-  E = { cur: i, t: 0, myHp: my, myMax: my, foeHp: st.hp, foeMax: st.hp, units: [], fx: [], q: { linh: [], cung: [], ngua: [], voi: [] },
+  E = { cur: i, retake: retake || 0, waveT: st.wave, t: 0, myHp: my, myMax: my, foeHp: st.hp, foeMax: st.hp, units: [], fx: [], q: { linh: [], cung: [], ngua: [], voi: [] },
     stance: 'def', foeCd: 6, incT: 0, towT: 0, ftowT: 0, panic: 0, paused: true, done: false, earned: 0, kills: 0, autoT: 0, saveT: 3, follow: false, endT: 0 };
   ecx = 0;
 }
@@ -172,11 +170,20 @@ function eUpdate(dt) {
     const n = st.grp[0] + Math.floor(Math.random() * (st.grp[1] - st.grp[0] + 1));
     for (let i = 0; i < n; i++) spawnUnit(pickT(st.types), -1);
   }
+  // every so often the enemy launches a big assault
+  E.waveT -= dt;
+  if (E.waveT <= 0) {
+    E.waveT = st.wave;
+    const n = 4 + E.cur + Math.floor(E.t / 120);
+    for (let i = 0; i < n; i++) spawnUnit(pickT(st.types), -1);
+    for (const u of E.units) if (u.team < 0 && u.x > FOF - 20) u.x -= rnd(0, 60);
+    toast(`⚔️ Giặc mở đợt tấn công lớn: ${n} quân!`);
+  }
   // the enemy throws in its reserves when its fort is badly hurt
   const fr = E.foeHp / E.foeMax;
   if ((E.panic === 0 && fr < 0.5) || (E.panic === 1 && fr < 0.25)) {
     E.panic++;
-    for (let i = 0; i < 2 + E.cur; i++) spawnUnit(pickT(st.types), -1);
+    for (let i = 0; i < 3 + E.cur; i++) spawnUnit(pickT(st.types), -1);
     toast('Quân giặc tung lực lượng dự bị ra giữ thành!');
   }
   for (const u of E.units) if (u.hp > 0) stepUnit(u, dt);
@@ -200,19 +207,23 @@ function eUpdate(dt) {
 }
 function endBattle(won) {
   E.done = true; E.foeHp = Math.max(0, E.foeHp); E.myHp = Math.max(0, E.myHp);
-  const st = ESTAGE[E.cur], first = E.cur >= EP.stage;
-  let rw = 0;
+  const st = ESTAGE[E.cur], first = E.cur >= EP.stage && !E.retake;
+  let rw = 0, extra = '';
   if (won) {
     rw = Math.round(st.reward * (first ? 1 : 0.35)); addGold(rw);
-    EP.stage = Math.max(EP.stage, Math.min(ESTAGE.length, E.cur + 1)); saveEP(); sfx('up');
+    const before = EP.stage;
+    if (!E.retake) EP.stage = Math.max(EP.stage, Math.min(ESTAGE.length, E.cur + 1));
+    for (const m in MAPS) if (before < MAPS[m].need && EP.stage >= MAPS[m].need) { thrOf(m).t = MAPS[m].every; extra += ` 🎉 Đã mở Map ${m}: ${MAPS[m].name}! Về menu để vào, và nhớ gửi quân đồn trú.`; }
+    if (E.retake) { EP.lost[E.retake] = false; EP.gar[E.retake] = {}; thrOf(E.retake).t = MAPS[E.retake].every; extra += ` Đã lấy lại ${MAPS[E.retake].name}! Hãy gửi quân đồn trú ngay.`; }
+    saveEP(); sfx('up');
   }
   saveGold();
   const last = E.cur >= ESTAGE.length - 1;
   eMsg(won ? (last ? 'Bạn đã thống nhất thiên hạ!' : `Chiếm được ${st.name}!`) : 'Thành của bạn đã bị phá!',
-    won ? `Thưởng ${nf(rw)} xu${first ? '' : ' (đánh lại được 35% thưởng)'}. Trong trận bạn hạ ${E.kills} lính giặc và thu thêm ${nf(E.earned)} xu.`
+    won ? `Thưởng ${nf(rw)} xu${first ? '' : ' (đánh lại được 35% thưởng)'}. Trong trận bạn hạ ${E.kills} lính giặc và thu thêm ${nf(E.earned)} xu.${extra}`
       : `Bạn hạ được ${E.kills} lính giặc. Hãy nâng Tường thành, Tháp canh, Lò rèn hoặc tuyển thêm quân rồi đánh lại.`,
-    [['Về menu', 's', showMenu], ['Chọn trận', 's', openStages], won && !last ? ['Trận tiếp', 'g', () => startBattle(E.cur + 1)] : ['Đánh lại', 'g', () => startBattle(E.cur)]]);
-  if (AUTO.on && won && !last) E.endT = 4; // auto play moves on to the next stronghold
+    [['Về menu', 's', showMenu], ['Chọn trận', 's', openStages], won && !last && !E.retake ? ['Trận tiếp', 'g', () => startBattle(E.cur + 1)] : ['Đánh lại', 'g', () => startBattle(E.cur, won ? 0 : E.retake)]]);
+  if (AUTO.on && won && !last && !E.retake && !extra) E.endT = 4; // auto play moves on to the next stronghold
 }
 // auto play: recruit a balanced army while keeping a coin reserve, attack once it is strong
 function autoEmpire(dt) {
@@ -224,7 +235,7 @@ function autoEmpire(dt) {
   const reserve = 5000;
   const queued = k => E.q[EU[k].b].filter(x => x.k === k).length;
   const opts = Object.keys(EU).filter(k => canRecruit(k) && E.q[EU[k].b].length < 3 && gold() - EU[k].cost >= reserve);
-  if (opts.length && mine.length < 40) {
+  if (opts.length && mine.length < ARMY_MAX) {
     opts.sort((a, b) => (mine.filter(u => u.k === a).length + queued(a)) / want[a] - (mine.filter(u => u.k === b).length + queued(b)) / want[b]);
     recruit(opts[0]);
   }
@@ -364,7 +375,7 @@ let eSideKey = '', eHudT = 0;
 function eHud() {
   const st = ESTAGE[E.cur], mine = E.units.filter(u => u.team > 0).length, foes = E.units.length - mine;
   $('eMoney').innerHTML = `${ic('coin')} ${nf(gold())}`;
-  $('eStageP').innerHTML = `${ic('crossed-swords')} Trận ${E.cur + 1}: ${st.name}`;
+  $('eStageP').innerHTML = E.retake ? `${ic('fire')} Chiếm lại ${MAPS[E.retake].name}` : `${ic('crossed-swords')} Trận ${E.cur + 1}: ${st.name}`;
   $('eArmy').innerHTML = `<span style="color:#2f6fd6">🛡 ${mine}</span> · <span style="color:#c8372d">${foes} ⚔</span>`;
   $('eInc').innerHTML = `${ic('pick')} +${mineInc()}/giây`;
   $('eTime').innerHTML = `⏱ ${fmt(E.t)}`;
@@ -378,12 +389,12 @@ function eHud() {
   $('eSide').innerHTML = `<h3>Tuyển quân</h3>${recs}<h3>Ra lệnh</h3>
     <button class="btn ${E.stance === 'atk' ? '' : 's'}" data-st="atk" aria-pressed="${E.stance === 'atk'}">⚔️ Tấn công</button>
     <button class="btn ${E.stance === 'def' ? 'g' : 's'}" data-st="def" aria-pressed="${E.stance === 'def'}">🛡️ Phòng thủ</button>
-    <h3>Đế chế</h3><button class="btn" data-eo="bld">${ic('construction')} Xây dựng</button><button class="btn s" data-eo="stage">${ic('world-map')} Chọn trận</button>`;
+    <h3>Đế chế</h3><button class="btn" data-eo="gar">${ic('shield')} Đồn trú</button><button class="btn" data-eo="bld">${ic('construction')} Xây dựng</button><button class="btn s" data-eo="stage">${ic('world-map')} Chọn trận</button>`;
 }
 $('eSide').addEventListener('click', e => {
   const r = e.target.closest('[data-rec]'); if (r) { recruit(r.dataset.rec); eHud(); return; }
   const s = e.target.closest('[data-st]'); if (s) { setStance(s.dataset.st); eHud(); return; }
-  const o = e.target.closest('[data-eo]'); if (o) { if (o.dataset.eo === 'bld') { renderEBld(); openM('mEBld'); } else openStages(); }
+  const o = e.target.closest('[data-eo]'); if (o) { if (o.dataset.eo === 'bld') { renderEBld(); openM('mEBld'); } else if (o.dataset.eo === 'gar') openGar(); else openStages(); }
 });
 function renderEBld() {
   $('eBldRows').innerHTML = `<p style="margin:0 0 4px">Xu dùng chung với Nông trại của tôi. Đang có <b>${nf(gold())} xu</b>.</p>` + Object.keys(EB).map(k => {
@@ -420,22 +431,22 @@ function eMsg(title, text, btns) {
 }
 
 // ---- screens
-function startBattle(i) {
-  newBattle(Math.max(0, Math.min(i, EP.stage, ESTAGE.length - 1)));
+function startBattle(i, retake) {
+  newBattle(Math.max(0, Math.min(i, EP.stage, ESTAGE.length - 1)), retake);
   eSideKey = ''; eHud();
   const st = ESTAGE[E.cur];
   if (AUTO.on && document.hidden) { E.paused = false; return; }
-  eMsg(`Trận ${E.cur + 1}: ${st.name}`, `Phá thành giặc (${nf(st.hp)} máu) trước khi giặc phá thành bạn. Giặc có: ${st.types.map(k => EU[k].name).join(', ')}${st.tower ? ', và một tháp canh bắn tên' : ''}. Tuyển quân ở cột bên phải, để "Phòng thủ" cho quân gom lại rồi bấm "Tấn công" khi đủ mạnh.`,
+  eMsg(retake ? `Đánh chiếm lại ${MAPS[retake].name}` : `Trận ${E.cur + 1}: ${st.name}`, `Phá thành giặc (${nf(st.hp)} máu) trước khi giặc phá thành bạn. Giặc có: ${st.types.map(k => EU[k].name).join(', ')}${st.tower ? ', và một tháp canh bắn tên' : ''}. Tuyển quân ở cột bên phải, để "Phòng thủ" cho quân gom lại rồi bấm "Tấn công" khi đủ mạnh.`,
     [['Bắt đầu', 'g', () => { E.paused = false; }]]);
 }
-function enterEmpire() {
+function enterEmpire(after) {
   if (S && !$('game').hidden) saveFree();
-  // the farm keeps running in the background while auto play is on
-  if (AUTO.on && freeData && !farmLive()) { newFree(freeData); S.paused = true; }
-  $('menu').hidden = true; $('game').hidden = true; $('empire').hidden = false; document.body.classList.add('playing');
+  // the farm keeps producing in the background while you fight
+  if (freeData && !farmLive()) { newFree(freeData); S.paused = true; }
+  $('menu').hidden = true; $('game').hidden = true; $('city').hidden = true; $('empire').hidden = false; document.body.classList.add('playing');
   $('ePause').textContent = 'Tạm dừng';
   if (AU.musicOn) setMusic(true);
-  requestAnimationFrame(() => { efit(); if (!E || E.done) startBattle(Math.min(EP.stage, ESTAGE.length - 1)); else { E.paused = false; eSideKey = ''; eHud(); } });
+  requestAnimationFrame(() => { efit(); if (after) after(); else if (!E || E.done) startBattle(Math.min(EP.stage, ESTAGE.length - 1)); else { E.paused = false; eSideKey = ''; eHud(); } });
 }
 function empMenuSub() {
   const b = $('empBtn'); if (!b) return;

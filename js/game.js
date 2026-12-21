@@ -293,7 +293,7 @@ function updateHud() {
     `⏱ ${fmt(S.t)}${!isFree() && S.t <= S.L.gold ? ' ★★★' : ''}`,
     `${ic('droplet')} ${S.water}/${WATER_MAX()}`,
     `${ic('package')} ${whCount()}/${CAP()}`,
-    isFree() ? `<span class="goal">${ic('glowing-star')} Cấp ${S.flv}</span><span class="goal">${ic(HOUSES[S.house].img)} ${HOUSES[S.house].name}</span><span class="goal">${ic('money-bag')} Giá trị trại: ${nf(farmValue())}</span>` + (S.house ? `<span class="goal ok">Giá bán +${S.house * 10}%</span>` : '')
+    isFree() ? (FARM_SLOT === 3 ? `<span class="goal">${ic('sheaf-of-rice')} Thung lũng Lúa · giá +25%</span>${garPill(3)}` : '') + `<span class="goal">${ic('glowing-star')} Cấp ${S.flv}</span><span class="goal">${ic(HOUSES[S.house].img)} ${HOUSES[S.house].name}</span><span class="goal">${ic('money-bag')} Giá trị trại: ${nf(farmValue())}</span>` + (S.house ? `<span class="goal ok">Giá bán +${S.house * 10}%</span>` : '')
       : S.L.goals.map(g => `<span class="goal ${goalVal(g) >= g.n ? 'ok' : ''}">${goalLabel(g)}</span>`).join(''),
   ];
   const key = parts.join('|');

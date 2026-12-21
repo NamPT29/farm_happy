@@ -2,7 +2,7 @@
 function buildShop() {
   const lock = k => isFree() && ANIMALS[k].lv > S.flv;
   $('buy').innerHTML = '<h3>Mua vật nuôi</h3>' + S.L.unlock.map(k => `<button class="btn g" data-buy="${k}" ${lock(k) ? 'data-locked' : ''}>${ic(ANIMALS[k].img)} ${ANIMALS[k].name} <span class="p">${lock(k) ? '🔒 Cấp ' + ANIMALS[k].lv : nf(ANIMALS[k].price)}</span></button>`).join('')
-    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.fac || 0) + (S.farmer || 0) + (S.driver || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` : '');
+    + (isFree() ? `<h3>Phát triển</h3><button class="btn" data-open="lv">${ic('glowing-star')} Cấp trang trại <span class="p">${S.flv}</span></button><button class="btn" data-open="up">${ic('construction')} Nâng cấp</button><button class="btn" data-open="shop">${ic('house-with-garden')} Mua sắm</button><button class="btn" data-open="hire">${ic('farmer')} Thuê người <span class="p">${(S.hire || 0) + (S.fac || 0) + (S.farmer || 0) + (S.driver || 0) + (S.guard || 0)}</span></button><button class="btn" data-open="wild">${ic('crossed-swords')} Gọi thú rừng <span class="p" id="wildBadge" hidden></span></button><button class="btn s" data-open="sell">${ic('money-bag')} Bán vật nuôi</button>` + (FARM_SLOT === 3 ? `<button class="btn" data-open="gar">${ic('shield')} Đồn trú</button>` : '') : '');
   $('restartBtn').hidden = isFree();
 }
 $('buy').addEventListener('click', e => {
@@ -11,7 +11,7 @@ $('buy').addEventListener('click', e => {
     const w = o.dataset.open;
     if (w === 'up') { renderUp(); openM('mUp'); } else if (w === 'shop') { renderShopM(); openM('mShop'); }
     else if (w === 'lv') { renderLv(); openM('mLv'); } else if (w === 'hire') { renderHire(); openM('mHire'); }
-    else if (w === 'wild') { renderWild(); openM('mWild'); } else { renderSell(); openM('mSell'); }
+    else if (w === 'wild') { renderWild(); openM('mWild'); } else if (w === 'gar') openGar(); else { renderSell(); openM('mSell'); }
     return;
   }
   const b = e.target.closest('[data-buy]'); if (!b || !S || S.paused || S.done) return;
@@ -271,7 +271,7 @@ $('resetBtn').onclick = () => {
   closeM('mUp');
   askConfirm('Xây lại nông trại từ đầu?', 'Toàn bộ tiền, vật nuôi, nhà máy, nhà, xe và các nâng cấp sẽ bị xoá hết và không lấy lại được.', () => {
     try { localStorage.removeItem(FREE_KEY); } catch (e) {}
-    freeData = null; newFree(null); S.paused = false; toast('Đã bắt đầu nông trại mới');
+    freeData = null; if (FARM_SLOT === 1) { purse = FREE_L.start; writePurse(); } newFree(null); S.paused = false; toast('Đã bắt đầu nông trại mới');
   });
 };
 // ---- export / import save data (also accepts raw claude.ai localStorage dumps)
@@ -292,7 +292,9 @@ $('dataExport').onclick = () => {
   if (S) saveFree();
   const payload = {
     nongtrai_hoiha: save,
-    nongtrai_tudo: freeData,
+    nongtrai_tudo: map1Data(),
+    nongtrai_tudo_m3: (() => { if (FARM_SLOT === 3) return freeData; try { return JSON.parse(localStorage.getItem('nongtrai_tudo_m3') || 'null'); } catch (e) { return null; } })(),
+    nongtrai_vi: purse, nongtrai_deche: EP, nongtrai_city: CT,
     nongtrai_audio: { m: AU.musicOn, s: AU.sfxOn },
   };
   const text = JSON.stringify(payload);
@@ -327,8 +329,13 @@ $('dataImport').onclick = () => {
     save = nextSave; writeSave(); imported.push(`màn ${save.unlocked + 1}`);
   }
   if (nextFree && typeof nextFree.coins === 'number') {
+    useFarm(1);
     freeData = nextFree;
     try { localStorage.setItem(FREE_KEY, JSON.stringify(freeData)); } catch (e) {}
+    purse = typeof obj.nongtrai_vi === 'number' ? obj.nongtrai_vi : nextFree.coins; writePurse();
+    const m3 = parseMaybeJson(obj.nongtrai_tudo_m3); if (m3 && typeof m3.coins === 'number') try { localStorage.setItem('nongtrai_tudo_m3', JSON.stringify(m3)); } catch (e) {}
+    const de = parseMaybeJson(obj.nongtrai_deche); if (de && typeof de.stage === 'number') { EP = Object.assign({ open: false, stage: 0, b: {}, gar: {}, lost: {}, thr: {} }, de); saveEP(); }
+    const ct = parseMaybeJson(obj.nongtrai_city); if (ct && Array.isArray(ct.b)) { CT = ct; saveCity(); }
     if (isFree()) { newFree(freeData); S.paused = false; $('pauseBtn').textContent = 'Tạm dừng'; }
     imported.push(`Nông trại của tôi (${nf(freeData.coins)} xu, cấp ${freeData.flv || 1})`);
   }

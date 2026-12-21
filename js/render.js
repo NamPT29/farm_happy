@@ -33,15 +33,16 @@ const TUFT = document.createElement('canvas'); TUFT.width = TUFT.height = 64;
 // cached background (ground, pasture, fence, scenery)
 let BG = null, bgKey = '';
 function background() {
-  const key = [W, H, PX1, PY1, S.mode, imgsLeft === 0, !!S.ex.hoa, !!S.ex.dai, SIGN.on].join();
+  const key = [W, H, PX1, PY1, S.mode, FARM_SLOT, imgsLeft === 0, !!S.ex.hoa, !!S.ex.dai, SIGN.on].join();
   if (key === bgKey && BG) return BG;
   bgKey = key;
   const R = 2; BG = document.createElement('canvas'); BG.width = W * R; BG.height = H * R;
   const g = BG.getContext('2d'); g.scale(R, R);
   let seed = 7; const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // meadow
-  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#86c64f'); gr.addColorStop(1, '#6fb243'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < W * H / 260; i++) { g.fillStyle = sr() < 0.5 ? '#5f9e36' : '#9bd364'; g.fillRect(sr() * W, sr() * H, 2, 5); }
+  const m3 = FARM_SLOT === 3 && S.mode === 'free';
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, m3 ? '#b9c64a' : '#86c64f'); gr.addColorStop(1, m3 ? '#9fb23c' : '#6fb243'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < W * H / 260; i++) { g.fillStyle = sr() < 0.5 ? (m3 ? '#8f9e2e' : '#5f9e36') : (m3 ? '#d8d66a' : '#9bd364'); g.fillRect(sr() * W, sr() * H, 2, 5); }
   // dirt yards (top and bottom)
   const dirt = (y0, y1) => {
     const dg = g.createLinearGradient(0, y0, 0, y1); dg.addColorStop(0, '#e4c690'); dg.addColorStop(1, '#d6b277'); g.fillStyle = dg;
@@ -53,8 +54,8 @@ function background() {
   dirt(0, 150); dirt(PY1 + 10, H);
   // pasture with mowing stripes
   g.save(); rr(PX0 - 8, PY0 - 8, PX1 - PX0 + 16, PY1 - PY0 + 16, 18, g); g.clip();
-  g.fillStyle = '#a5d672'; g.fillRect(PX0 - 8, PY0 - 8, PX1 - PX0 + 16, PY1 - PY0 + 16);
-  g.fillStyle = '#b2de80'; for (let x = PX0 - 8; x < PX1 + 8; x += 60) g.fillRect(x, PY0 - 8, 30, PY1 - PY0 + 16);
+  g.fillStyle = m3 ? '#c9d97a' : '#a5d672'; g.fillRect(PX0 - 8, PY0 - 8, PX1 - PX0 + 16, PY1 - PY0 + 16);
+  g.fillStyle = m3 ? '#d6e38c' : '#b2de80'; for (let x = PX0 - 8; x < PX1 + 8; x += 60) g.fillRect(x, PY0 - 8, 30, PY1 - PY0 + 16);
   for (let i = 0; i < (PX1 - PX0) * (PY1 - PY0) / 300; i++) { g.fillStyle = sr() < 0.5 ? '#94c862' : '#c2e696'; g.fillRect(PX0 + sr() * (PX1 - PX0), PY0 + sr() * (PY1 - PY0), 2, 4); }
   g.restore();
   // fence
@@ -75,7 +76,8 @@ function background() {
   const right = SIGN.on ? (S.ex.dai ? [] : [[rx + rw * 0.5, 430, 'deciduous-tree', 76]]) : [[rx + rw * 0.45, 205, 'deciduous-tree', 84], [rx + rw * 0.6, 300, 'evergreen-tree', 70], [rx + rw * 0.4, 390, 'deciduous-tree', 88]];
   for (const t of S.ex.dai && !SIGN.on ? [] : right) deco(...t);
   if (S.ex.dai) { const fy = SIGN.on ? 425 : 360; shadow(rx + rw / 2, fy + 40, 46, 12, 0.25, g); spr('fountain', rx + rw / 2, fy, 96, false, g); }
-  // little extras
+  // little extras (rice sheaves in the valley)
+  if (m3) for (let i = 0; i < 14; i++) { const x = sr() * W, y = 10 + sr() * 130; if (y > 60 && x > 230 && x < 830) continue; spr('sheaf-of-rice', x, y + 4, 26, false, g); }
   for (let i = 0; i < 10; i++) { const x = sr() * W, y = 10 + sr() * 130; if (y > 60 && x > 230 && x < 830) continue; spr(['blossom', 'shamrock', 'rock', 'mushroom'][i % 4], x, y + 4, 18 + sr() * 8, false, g); }
   for (let i = 0; i < 8; i++) spr(['rock', 'shamrock', 'blossom'][i % 3], 10 + sr() * (PX0 - 30), PY0 + sr() * (PY1 - PY0), 16, false, g);
   return BG;

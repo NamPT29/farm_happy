@@ -6,7 +6,8 @@ const IMGS = ['chicken', 'duck', 'ewe', 'honeybee', 'cow', 'pig', 'bear', 'dog',
   'red-exclamation-mark', 'droplet', 'package', 'cloud', 'bouquet', 'money-bag',
   'birthday-cake', 'pizza', 'chocolate-bar', 'dress', 'wrapped-gift', 'hamburger', 'glowing-star', 'police-officer',
   'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz', 'worker', 'farmer2',
-  'bow-and-arrow', 'horse', 'elephant', 'person-fencing', 'shield', 'pick', 'gem-stone', 'crown', 'triangular-flag', 'fire', 'hammer', 'ninja', 'trophy', 'skull', 'world-map', 'robot', 'classical-building', 'dagger', 'military-helmet', 'guard', 'mechanic'];
+  'bow-and-arrow', 'horse', 'elephant', 'person-fencing', 'shield', 'pick', 'gem-stone', 'crown', 'triangular-flag', 'fire', 'hammer', 'ninja', 'trophy', 'skull', 'world-map', 'robot', 'classical-building', 'dagger', 'military-helmet', 'guard', 'mechanic',
+  'office-building', 'hotel', 'department-store', 'ferris-wheel', 'ship', 'passenger-ship', 'convenience-store', 'cityscape', 'beach-with-umbrella', 'palm-tree', 'sailboat', 'houses', 'school', 'bank', 'roller-coaster', 'speedboat', 'stadium', 'bust-in-silhouette', 'sheaf-of-rice'];
 const IM = {};
 let imgsLeft = IMGS.length;
 for (const n of IMGS) { const i = new Image(); i.onload = i.onerror = () => { imgsLeft--; }; i.src = 'img/' + n + '.png'; IM[n] = i; }
@@ -177,7 +178,7 @@ const CAP = () => UPG.kho.vals[lvlOf('kho')];
 const WATER_MAX = () => UPG.gieng.vals[lvlOf('gieng')];
 const TRUCK_CAP = () => UPG.xe.vals[lvlOf('xe')];
 const TRUCK_TIME = () => UPG.xe.time[lvlOf('xe')];
-const mult = () => isFree() ? 1 + 0.1 * S.house : 1;
+const mult = () => isFree() ? 1 + 0.1 * S.house + (FARM_SLOT === 3 ? 0.25 : 0) : 1;
 const price = k => Math.round(ITEMS[k].sell * mult());
 const nf = n => Math.round(n).toLocaleString('vi-VN');
 const rnd = (a, b) => a + Math.random() * (b - a);
