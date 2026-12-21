@@ -958,7 +958,8 @@ ccv.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) cCam(cc
 addEventListener('keydown', e => {
   if ($('city').hidden || document.querySelector('.modal.on')) return;
   if (e.key === 'Escape') cCancel();
-  if (e.key.toLowerCase() === 'a') selectAll();
+  // A or Ctrl+A selects the whole army (and never highlights the page text)
+  if (e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); }
 });
 // Esc or right click: drop the building in hand, leave delete/rally mode, deselect troops
 function cCancel() { for (const u of UN) u.sel = false; cSel = null; cMode = 'build'; cSideKey = ''; cHud(); }
