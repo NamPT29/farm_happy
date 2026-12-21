@@ -33,11 +33,10 @@ function updateFree(dt) {
     if (b) { if (walk(dog, b.x - 26, b.y + 10, 120, dt) < 12) { dog.cd = (dog.cd || 0) - dt; if (dog.cd <= 0) { dog.cd = 0.9; hitBear(b, 1, '#8a5a2e'); } } }
     else walk(dog, dog.home[0], dog.home[1], 80, dt);
   }
-  // guards: fight predators, get treated when hurt, and fetch water when the well runs low
+  // guards: only fight predators and get treated when hurt
   while (S.gd.length < S.guard) { const hp = S.gdHp.length ? S.gdHp.shift() : GUARD_HP; S.gd.push({ x: PX1 - 40, y: PY0 + 30, dirR: false, cd: 0, hp, st: hp > 0 ? 'post' : 'ko' }); layout(); }
   S.gd.length = Math.min(S.gd.length, S.guard);
   const hx = HOSP.x + HOSP.w / 2, hy = HOSP.y + HOSP.h - 6;
-  let waterRun = S.gd.find(g => g.job === 'water');
   for (const g of S.gd) {
     g.hurt = Math.max(0, (g.hurt || 0) - dt);
     if (g.st === 'ko') { if (S.hosp) g.st = 'toHosp'; continue; }
@@ -55,14 +54,6 @@ function updateFree(dt) {
       continue;
     }
     if (S.hosp && g.hp < 40) { g.st = 'toHosp'; continue; } // patch up between fights
-    if (g.job === 'water' || (!waterRun && S.water <= 1 && !S.wellBusy && S.coins >= WELL_COST)) {
-      g.job = 'water'; waterRun = g;
-      if (walk(g, WELL.x + WELL.r + 18, WELL.y + 20, 110, dt) < 8) {
-        if (!S.wellBusy && S.water < WATER_MAX() && S.coins >= WELL_COST) { S.coins -= WELL_COST; S.wellBusy = WELL_TIME; S.fx.push({ t: 'txt', txt: '-' + WELL_COST, x: WELL.x, y: WELL.y - 40, life: 1, c: '#c8372d' }); }
-        if (!S.wellBusy) { g.job = null; waterRun = null; }
-      }
-      continue;
-    }
     walk(g, g.home[0], g.home[1], 70, dt);
   }
   S.wk.length = Math.min(S.wk.length, S.hire);
@@ -81,6 +72,42 @@ function updateFree(dt) {
     }
     if (w.it) { if (walk(w, w.it.x, w.it.y, sp, dt) < 6) { collect(w.it); w.it = null; } }
     else walk(w, w.home[0], w.home[1], 60, dt);
+  }
+  // farmers: fetch water when the well is low, and plant grass where the animals need it
+  S.fm.length = Math.min(S.fm.length, S.farmer || 0);
+  while (S.fm.length < (S.farmer || 0)) { S.fm.push({ x: WELL.x + 70, y: WELL.y + 50, dirR: true, job: null, cd: 0, home: [165, 135] }); layout(); }
+  const fmsp = FARMER.speed[S.farmerSpd || 0];
+  if (S.fm.length) {
+    let grassN = 0; for (const row of S.grass) for (const v of row) if (v > 0) grassN++;
+    const needGrass = S.animals.length > 0 && grassN < S.animals.length * 2 + 2;
+    let taker = S.fm.find(f => f.job === 'water');
+    for (const f of S.fm) {
+      f.cd = Math.max(0, f.cd - dt);
+      if (f.job === 'water' || (!taker && S.water <= 1 && !S.wellBusy && S.coins >= WELL_COST)) {
+        f.job = 'water'; taker = f;
+        if (walk(f, WELL.x + WELL.r + 18, WELL.y + 20, fmsp, dt) < 8) {
+          if (!S.wellBusy && S.water < WATER_MAX() && S.coins >= WELL_COST) { S.coins -= WELL_COST; S.wellBusy = WELL_TIME; S.fx.push({ t: 'txt', txt: '-' + WELL_COST, x: WELL.x, y: WELL.y - 40, life: 1, c: '#c8372d' }); }
+          if (!S.wellBusy) { f.job = null; taker = null; }
+        }
+        continue;
+      }
+      if (needGrass && S.water >= 1) {
+        let best = null, bd = 1e9;
+        for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
+          if (S.grass[r][c]) continue;
+          const cx = PX0 + c * CELL + CELL / 2, cy = PY0 + r * CELL + CELL / 2;
+          if (S.fm.some(o => o !== f && o.tg && dist(o.tg[0], o.tg[1], cx, cy) < 70)) continue;
+          const d = dist(f.x, f.y, cx, cy); if (d < bd) { bd = d; best = [cx, cy]; }
+        }
+        f.tg = best;
+        if (best) {
+          if (walk(f, best[0], best[1], fmsp, dt) < 8 && f.cd <= 0) { plant(best[0], best[1]); f.cd = 0.8; f.tg = null; }
+          continue;
+        }
+      }
+      f.tg = null;
+      walk(f, f.home[0], f.home[1], 60, dt);
+    }
   }
   // factory workers: each one heads for an idle factory that has stock in the warehouse and starts a batch
   S.facWk.length = Math.min(S.facWk.length, S.fac || 0);

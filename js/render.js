@@ -249,7 +249,6 @@ function drawGuard(g) {
   if (g.hurt > 0) ctx.globalAlpha = 0.6;
   spr(g.hp < GUARD_HP * 0.5 ? 'face-with-head-bandage' : 'police-officer', g.x, g.y - mv, g.hp < GUARD_HP * 0.5 ? 40 : s, !g.dirR);
   ctx.globalAlpha = 1;
-  if (g.job === 'water') spr('droplet', g.x + 18, g.y - 26, 22);
   if (S.bears.length && g.st === 'post') label('Đứng lại!', g.x, g.y - 38, 12, '#1f4fa0');
   bar(g.x - 20, g.y + s * 0.5 + 2, 40, g.hp / GUARD_HP, g.hp > 50 ? '#3fae4a' : g.hp > 25 ? '#ffb300' : '#e53935');
 }
@@ -327,12 +326,18 @@ function draw() {
   // everything that stands on the ground, back to front
   const list = S.animals.map(a => [a.y, 0, a]).concat(S.bears.map(b => [b.y, 1, b]));
   if (isFree() && S.ex.cho) list.push([S.dog.y, 2, S.dog]);
-  if (isFree()) { for (const w of S.wk) list.push([w.y, 3, w]); for (const w of S.facWk) list.push([w.y, 5, w]); for (const g of S.gd) if (g.st !== 'hosp') list.push([g.y, 4, g]); }
+  if (isFree()) { for (const w of S.wk) list.push([w.y, 3, w]); for (const w of S.facWk) list.push([w.y, 5, w]); for (const w of S.fm) list.push([w.y, 6, w]); for (const g of S.gd) if (g.st !== 'hosp') list.push([g.y, 4, g]); }
   list.sort((p, q) => p[0] - q[0]);
   for (const [, t, o] of list) {
     if (t === 0) drawAnimal(o);
     else if (t === 1) drawBear(o);
     else if (t === 4) drawGuard(o);
+    else if (t === 6) {
+      const s = 50, mv = Math.abs(Math.sin(S.t * 10)) * 3;
+      shadow(o.x, o.y + s * 0.42, s * 0.3, 6, 0.25);
+      spr('farmer2', o.x, o.y - mv, s, !o.dirR);
+      if (o.job === 'water') spr('droplet', o.x + 18, o.y - 26 - mv, 22);
+    }
     else if (t === 5) {
       const s = 48, mv = Math.abs(Math.sin(S.t * 10)) * 3;
       shadow(o.x, o.y + s * 0.42, s * 0.3, 6, 0.25);
