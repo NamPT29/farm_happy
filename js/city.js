@@ -1031,6 +1031,25 @@ function boxSelect(d) {
   cSel = null; cMode = 'build'; cSideKey = '';
   toast(hit.length ? `Đã chọn ${myUnits().filter(u => u.sel).length} quân trong vùng` : 'Không có quân ta trong vùng này');
 }
+// "Gọi quân về thành": the army is split evenly between your home town and every fortress you took.
+// Soldiers sent to a taken fortress become its guards. Generals' men follow their general; Nhà thủ guards stay put.
+function callHome() {
+  stopAssault();
+  const units = myUnits().filter(u => !u.lead && !u.hg);
+  if (!units.length) { toast('Chưa có quân'); return; }
+  const dest = [{ ci: -1, xy: isoXY(HOME[0] + 2, HOME[1] - 3) }, ...CAMPS.map((_, ci) => ci).filter(ci => !fortAlive(ci)).map(ci => ({ ci, xy: fortXY(ci) }))];
+  const cap = Math.ceil(units.length / dest.length);
+  for (const d of dest) d.n = 0;
+  // generals and their bands first so a band is not split, then the rest, nearest free spot first
+  units.sort((a, b) => (b.k === 'tuong') - (a.k === 'tuong'));
+  for (const u of units) {
+    const d = dest.filter(d => d.n < cap).sort((a, b) => Math.hypot(a.xy[0] - u.x, a.xy[1] - u.y) - Math.hypot(b.xy[0] - u.x, b.xy[1] - u.y))[0];
+    const q = d.n++, a = q * 2.4, r = 50 + (q % 4) * 35;
+    let p = [d.xy[0] + Math.cos(a) * r, d.xy[1] + 40 + Math.sin(a) * r * 0.55]; if (!walkable(...p)) p = [d.xy[0], d.xy[1] + 50];
+    u.sel = false; u.guard = d.ci >= 0 && u.k !== 'tuong' ? d.ci : undefined; u.ord = { move: p };
+  }
+  toast(dest.length > 1 ? `Chia ${units.length} quân đều về nhà và ${dest.length - 1} thành đã chiếm (khoảng ${cap} quân mỗi nơi)` : 'Toàn quân rút về giữ thành');
+}
 function selectAll() { const m = myUnits(); const on = !m.every(u => u.sel); for (const u of m) u.sel = on; if (!m.length) toast('Chưa có quân. Xây Doanh trại rồi bấm vào để tuyển lính.'); }
 function cityClick(wx, wy) {
   const sel0 = myUnits().filter(u => u.sel), gsel = new Set(sel0.filter(u => u.k === 'tuong').map(u => u.id));
@@ -1131,7 +1150,7 @@ function cHud() {
   cSideKey = key;
   let html = `<button class="btn g" id="cCollect">${ic('coin')} Thu tiền <span class="p">${nf(pend)}</span></button>
     <h3>Quân đội</h3><button class="btn" data-cm="all">${ic('crossed-swords')} Chọn toàn quân <span class="p">${mine}</span></button>
-    ${CT.assault ? `<button class="btn" data-cm="asStop">⚔️ Dừng tiến quân: ${CAMPS[CT.assault.ci].name}</button>` : ''}${generals().length ? `<button class="btn" data-cm="gen">${ic('prince')} Chọn tướng <span class="p">${generals().length}</span></button>` : ''}<button class="btn ${peace() ? 'g' : 's'}" data-cm="peace">🕊 Hòa bình: ${peace() ? 'BẬT' : 'TẮT'}</button><button class="btn s" data-cm="home">🏠 Gọi quân về thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
+    ${CT.assault ? `<button class="btn" data-cm="asStop">⚔️ Dừng tiến quân: ${CAMPS[CT.assault.ci].name}</button>` : ''}${generals().length ? `<button class="btn" data-cm="gen">${ic('prince')} Chọn tướng <span class="p">${generals().length}</span></button>` : ''}<button class="btn ${peace() ? 'g' : 's'}" data-cm="peace">🕊 Hòa bình: ${peace() ? 'BẬT' : 'TẮT'}</button><button class="btn s" data-cm="home">🏠 Gọi quân về các thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
   for (const [cat, title] of CCAT) {
     html += `<h3>${title}</h3>` + Object.keys(CB).filter(k => CB[k].cat === cat).map(k => {
       const d = CB[k], lock = d.req && pop < d.req, on = cMode === 'build' && cSel === k;
@@ -1151,7 +1170,7 @@ $('cSide').addEventListener('click', e => {
   else if (w === 'asStop') stopAssault('Đã dừng tổng tiến quân');
   else if (w === 'gen') { const gs = generals(), on = !gs.every(u => u.sel); for (const u of UN) u.sel = false; for (const g of gs) g.sel = on; if (on) toast('Đã chọn tướng: bấm đất để cả đạo quân đi theo, bấm giặc hoặc thành giặc để cả đạo cùng đánh'); }
   else if (w === 'all') selectAll();
-  else if (w === 'home') { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); myUnits().filter(u => u.guard == null).forEach((u, q) => { u.sel = false; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); toast('Toàn quân rút về giữ thành'); }
+  else if (w === 'home') callHome();
   else if (w === 'rally') { cMode = cMode === 'rally' ? 'build' : 'rally'; if (cMode === 'rally') toast('Bấm vào bản đồ để đặt điểm tập kết'); }
   else cMode = cMode === 'del' ? 'build' : 'del';
   cSideKey = ''; cHud();
