@@ -62,3 +62,4 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Tướng có tên, giỏi một loại quân (+25% sức đánh cho loại đó) và lên tới cấp 10 nhờ giặc bị hạ gần mình. Thua trận thì dưỡng thương 2 phút rồi trở lại, giữ nguyên cấp.
 - Sự kiện: thư báo bên trái, có 90 giây để chọn một trong hai cách xử lý.
 - Ngày đêm (7 phút một vòng) và mưa chỉ để đẹp, tắt được trong nút "?".
+- Nút ↻ (hoặc trong nút "?"): chơi lại Map 4 từ đầu, giữ nguyên xu, nông trại và kỷ lục; phải gõ lại mã 6 ký tự để tránh bấm nhầm.

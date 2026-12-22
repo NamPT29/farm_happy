@@ -149,7 +149,7 @@ function cHud() {
   cSet('cRaid', peace() ? '🕊 Đang hòa bình' : `⚔️ Giặc đánh nhà sau ${mmss(rt)}`);
   $('cRaid').className = 'c-alert ' + (peace() ? 'calm' : rt <= 30 ? 'hot' : '');
   const E1 = CT.end;
-  cShow('cReb', reb || E1.on);
+  cShow('cReb', reb || !!E1.on);
   cSet('cReb', E1.on ? (E1.run ? `💀 Đợt ${E1.wave} · còn ${UN.filter(u => u.wave).length} giặc` : `💀 Đợt ${E1.wave} (${waveKind(E1.wave)[0]}) sau ${mmss(Math.max(0, E1.t))}`) : `🏴 Phiến quân sau ${mmss(bt)}`);
   $('cReb').classList.toggle('hot', E1.on ? E1.run : bt <= 30);
   const fire = cAlarm && cT - cAlarm.t < 6;

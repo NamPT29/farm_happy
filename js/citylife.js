@@ -239,6 +239,22 @@ $('cSet').addEventListener('click', e => {
   paintSettings();
 });
 
+// ---- start the city over: everything on the map goes, the coins, the farm, the settings and the endless record stay
+function restartCity() {
+  const old = CT;
+  CT = normCity(freshCity());
+  Object.assign(CT, { open: true, seen: true, noSky: old.noSky, speed: old.speed, foodAuto: old.foodAuto, shipAuto: old.shipAuto, ts: Date.now() });
+  CT.end.best = old.end.best;
+  UN = []; CFX = []; RAIN = []; PEDS = []; cars = []; CBG = null; MINI = null; cInfo = null; cAlarm = null; cDrawer = null; cSel = null; cMode = 'build'; rainNow = 0; heat = 0;
+  initArmies(); warReady = true; saveCity(); saveGold();
+  cZoom = 1; cfit(); cLook(...isoXY(HOME[0] + 2, HOME[1] - 3)); cSideKey = ''; cDrawKey = ''; cHud(); sfx('up');
+  toast(`Bắt đầu lại từ đầu với ${nf(gold())} xu`);
+}
+for (const b of document.querySelectorAll('[data-restart]')) b.onclick = () => {
+  closeM('mCityHow'); $('mConfirm').classList.add('c-modal');
+  askConfirm('Chơi lại Map 4 từ đầu?', `Mọi nhà cửa, quân lính, tướng, thành đã chiếm, nhiệm vụ và nghiên cứu sẽ mất. Bạn giữ nguyên ${nf(gold())} xu, nông trại và kỷ lục Thử thách vô tận.`, restartCity);
+};
+
 // ---- day, night and rain (only for the eyes: nothing in the fights changes)
 const DAY = 420; let rainNow = 0;
 const dayPhase = () => (CT.t % DAY) / DAY; // 0 = noon, 0.5 = midnight
