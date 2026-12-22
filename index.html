@@ -97,6 +97,7 @@
         <div class="c-pill"><img src="img/bust-in-silhouette.png" alt="Dân"><span><b id="cPop"></b><small>dân</small></span></div>
         <div class="c-pill joy"><i aria-hidden="true">😊</i><span><b id="cJoy"></b><small id="cJoyP"></small></span></div>
         <div class="c-pill"><img src="img/military-helmet.png" alt="Quân"><span><b id="cArmy"></b><small class="c-meter"><i id="cArmyBar"></i></small></span></div>
+        <button class="c-pill" id="cFoodBtn" title="Kho lương"><img src="img/sheaf-of-rice.png" alt="Lương thực"><span><b id="cFood"></b><small id="cFoodS"></small></span></button>
         <div class="c-pill"><img src="img/castle.png" alt="Thành"><span><b id="cForts"></b><small>thành đã chiếm</small></span></div>
       </div>
       <div class="c-sys">
@@ -110,6 +111,8 @@
       <span class="c-alert" id="cRaid" hidden></span>
       <span class="c-alert" id="cReb" hidden></span>
     </div>
+    <button class="c-goal" id="cGoal" hidden></button>
+    <div class="c-skills" id="cSkills" hidden></div>
     <div class="c-zoom">
       <button class="c-round" id="cHomeBtn" title="Về nhà" aria-label="Về nhà">⌂</button>
       <button class="c-round" id="cIn" title="Phóng to" aria-label="Phóng to">+</button>
@@ -125,6 +128,7 @@
         <button class="c-act green" data-dock="build"><img src="img/building-construction.png" alt=""><b>Xây dựng</b><kbd>B</kbd></button>
         <button class="c-act blue" data-dock="army"><img src="img/military-helmet.png" alt=""><b>Quân đội</b><kbd>Q</kbd></button>
         <button class="c-act red" data-dock="war"><img src="img/crossed-swords.png" alt=""><b>Đánh giặc</b><kbd>M</kbd></button>
+        <button class="c-act violet" data-dock="quest"><img src="img/trophy.png" alt=""><b>Nhiệm vụ</b><kbd>N</kbd><span class="c-badge" id="cQn" hidden></span></button>
         <button class="c-act gold" id="cCollect"><img src="img/money-bag.png" alt=""><b>Thu tiền</b><span class="c-badge" id="cPend"></span></button>
       </nav>
     </div>
@@ -154,7 +158,9 @@
     <div><img src="img/money-bag.png" alt=""><span><b>Thu tiền</b>Bấm bong bóng xu trên nhà, hoặc nút Thu tiền để gom hết.</span></div>
     <div><img src="img/military-helmet.png" alt=""><span><b>Luyện quân</b>Xây Doanh trại rồi bấm vào để tuyển lính. Càng nhiều dân càng nuôi được nhiều quân.</span></div>
     <div><img src="img/crossed-swords.png" alt=""><span><b>Đánh giặc</b>Chọn quân, bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Chiếm thành thì được xây ở vùng đó.</span></div>
-    <div><img src="img/fire.png" alt=""><span><b>Giữ nhà</b>Nhà bị giặc phá là mất hẳn, chỉ Tòa thị chính sửa lại được. Luôn để quân, Tháp canh và Nhà thủ ở nhà.</span></div>
+    <div><img src="img/fire.png" alt=""><span><b>Giữ nhà</b>Nhà bị giặc phá là mất hẳn. Xây tường và cổng bao quanh, đặt Tháp canh sau tường, để quân ở nhà.</span></div>
+    <div><img src="img/sheaf-of-rice.png" alt=""><span><b>Lương thực</b>Quân ăn no đánh mạnh hơn 25%. Lương lấy từ kho nông trại của bạn.</span></div>
+    <div><img src="img/crown.png" alt=""><span><b>Kỹ năng tướng</b>Có tướng thì dùng được Xung phong, Mưa tên và Hồi máu (phím 1, 2, 3).</span></div>
     <div><i aria-hidden="true">🕊</i><span><b>Hòa bình</b>Muốn yên ổn xây dựng thì bật Hòa bình trong mục Quân đội.</span></div>
   </div>
   <p class="c-tip">Kéo để di chuyển, cuộn để phóng to. Phím A chọn toàn quân, giữ Ctrl rồi kéo để khoanh chọn, Esc để thôi.</p>
@@ -310,6 +316,7 @@
 <script src="js/auto.js"></script>
 <script src="js/empire.js"></script>
 <script src="js/city.js"></script>
+<script src="js/citywar.js"></script>
 <script src="js/cityui.js"></script>
 <script src="js/screens.js"></script>
 </body>

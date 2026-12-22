@@ -15,6 +15,7 @@ Mở `index.html` bằng trình duyệt để chơi. Hình ảnh trong `img/` l�
 - `js/auto.js`: nút "Tự động chơi" (bot nhặt hàng, lấy nước, trồng cỏ, chạy xưởng, đánh thú, chở hàng đi bán); game vẫn chạy khi chuyển tab
 - `js/empire.js`: Map 2 "Đế chế": xây nhà lính, nhà cung, chuồng ngựa, trại voi, mỏ vàng, tháp canh, lò rèn, tường thành; tuyển quân đánh chiếm 10 thành giặc. Xu dùng chung với Nông trại của tôi
 - `js/city.js`: Map 4 "Thành phố Biển": bản đồ isometric lớn, xây thành phố + quân sự, đánh chiếm 12 đạo quân giặc
+- `js/citywar.js`: luật Map 4 phần 2: nhiệm vụ, tường và cổng (tìm đường), tiền thưởng, kỹ năng tướng, lương thực, kiểu thành, Thử thách vô tận
 - `js/cityui.js` + `css/city.css`: giao diện Map 4 (thanh tài nguyên, thanh lệnh dưới, cửa hàng dạng thẻ, bảng quân đội, danh sách thành giặc, bảng công trình)
 - `fonts/`: font Baloo 2 (giấy phép OFL)
 - `js/screens.js`: vòng lặp chính (`loop`), chuyển màn hình và khởi động game
@@ -47,3 +48,10 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Trụ giữ thành: bấm lá cờ thành đã chiếm để xây trụ (5.000 xu, nâng cấp 15.000 / 40.000). Đặt số quân cần giữ (tối đa 10/20/30), trụ tự tuyển lính tại chỗ khi thiếu, chữa 1–3% máu/giây cho quân giữ, bắn giặc như tháp canh. Có nút điều quân rảnh tới giữ, hoặc chọn quân rồi bấm lá cờ. Thành bị phiến quân chiếm lại thì mất trụ.
 - Phiến quân định kỳ kéo đến các thành đã chiếm; thành không có quân ta đứng trong vòng tròn 25 giây sẽ bị chiếm lại.
 - Xu dùng chung với nông trại; khi ở Map 4 nông trại vẫn tự sản xuất.
+- Nhiệm vụ (phím N): 20 nhiệm vụ chính dẫn dắt từ đầu tới cuối và 3 nhiệm vụ ngắn thay đổi liên tục, có nút Đổi.
+- Tường thành (500 xu) và Cổng thành (2.000 xu): giặc phải phá mới vào được, hoặc đi vòng nếu gần đó có chỗ hở. Quân ta đi qua cổng. Kéo chuột để xây cả dãy tường hoặc đường; "Vòng thành nhanh" tự bao quanh thành phố. Tường tự lành khi 10 giây không bị đánh.
+- Tiền thưởng: hạ lính được 40–95% giá lính đó. Thưởng chiếm thành tăng gấp đôi, chiếm lại thành cũ được 20%.
+- Kỹ năng tướng (phím 1, 2, 3): Xung phong (45 giây chờ), Mưa tên (40 giây), Hồi máu (60 giây), tác dụng quanh mọi tướng.
+- Lương thực: đồ ăn trong kho nông trại được chở sang nuôi quân (tự động hoặc bấm nút), quân no đánh mạnh hơn 25%. Hết lương chỉ mất phần thưởng. Kho lương chứa thêm 2.000 mỗi cấp.
+- Kiểu thành: Rừng cung, Rừng giáo, Kỵ binh, Đàn voi, Tháp dày (thành tự bắn 4 tên), Đế thành. Mục Đánh giặc ghi loại quân nên dùng.
+- Thử thách vô tận: mở khi chiếm đủ 12 thành, giặc mạnh dần từng đợt, trùm mỗi 5 đợt, lưu kỷ lục. Mất Tòa thị chính là kết thúc.

@@ -130,8 +130,29 @@ button.c-card:hover{border-color:var(--blue)}
 .c-steps span{line-height:1.3}.c-steps b{display:block;font-size:18px}
 .c-tip{margin:12px 0 0;padding:8px 12px;border-radius:12px;background:var(--sand)}
 /* messages: small, on the left under the resources, never over the numbers */
-body:has(#city:not([hidden])) #toast{left:14px;top:78px;transform:none;max-width:300px;padding:4px 12px;border-radius:10px;background:#0f2c43e0;color:#fff;font-size:14px;line-height:1.3;font-weight:600;text-align:left}
+body:has(#city:not([hidden])) #toast{left:14px;top:136px;transform:none;max-width:300px;padding:4px 12px;border-radius:10px;background:#0f2c43e0;color:#fff;font-size:14px;line-height:1.3;font-weight:600;text-align:left}
 
+/* quests, skills, food, endless */
+button.c-pill{font:inherit;text-align:left;cursor:pointer}.c-pill.low small{color:#ffb3a8}
+.c-act.violet{--l:#b48cf2;--c:#7c4fd0;--d:#55309b}
+#cQn{background:var(--red);color:#fff}
+.c-goal{position:absolute;left:14px;top:76px;display:flex;align-items:center;gap:8px;max-width:290px;min-height:48px;padding:4px 14px 4px 6px;border:2px solid #fff;border-radius:14px;background:#5a37a4e6;color:#fff;text-align:left;box-shadow:0 3px 0 #0004}
+.c-goal img{width:38px;height:38px;flex:none}.c-goal span{display:grid;line-height:1.15}.c-goal b{font-size:15px}.c-goal small{font-size:13px;font-weight:600;color:#e6d9ff}
+.c-goal.done{background:#38891c;animation:c-pulse2 1.2s infinite}.c-goal.done small{color:#e0ffcf}
+@keyframes c-pulse2{50%{box-shadow:0 0 0 6px #9be57a66}}
+.c-skills{position:absolute;right:12px;bottom:18px;display:flex;gap:10px}
+.c-skills button{position:relative;width:82px;height:78px;padding:0;border:3px solid #ffd54a;border-radius:20px;background:radial-gradient(#3b6f96,#17405f);box-shadow:0 4px 0 var(--deep);color:#fff}
+.c-skills img{width:46px;height:46px;margin-top:-10px}
+.c-skills i{position:absolute;left:0;right:0;bottom:0;background:#071a29b8;}.c-skills button{overflow:hidden}
+.c-skills em{position:absolute;inset:0;display:grid;place-items:center;font:800 26px "Baloo 2",sans-serif;text-shadow:0 2px 3px #000}
+.c-skills b{position:absolute;left:0;right:0;bottom:4px;white-space:nowrap;font-size:13.5px;line-height:1.1;text-shadow:0 1px 2px #000,0 0 3px #000}.c-skills kbd{display:none}
+.c-skills .wait{border-color:#8c949b}.c-skills .on{border-color:#ff7a1f;box-shadow:0 0 0 5px #ff7a1f88}
+.c-card.quest{flex-basis:216px}.c-card.quest>img{width:58px;height:58px}.c-card.quest small{font-weight:700;color:var(--mut);font-size:13px}.c-card.quest .hp{position:relative;width:100%;height:12px;border-radius:6px;background:#d9cdb2;overflow:hidden}.c-card.quest .hp i{background:linear-gradient(#b48cf2,#7c4fd0)}
+.c-card.quest.main{border-color:#9b74e0;box-shadow:0 4px 0 #9b74e0}.c-card.quest.done{background:linear-gradient(#fff,#d9f3c8);border-color:#6fb84c;box-shadow:0 4px 0 #6fb84c}
+.two{display:flex;gap:6px;width:100%;margin-top:auto}.price.slate{background:#4c5f70}.quest button.price{min-height:42px}
+.c-card.fort{flex-basis:178px}.t.style{display:inline-flex;align-items:center;gap:3px;background:#e9ddfb;color:#43257f}.t.style img{width:18px;height:18px}
+.c-card.endless{border-color:#7a4a9e;box-shadow:0 4px 0 #7a4a9e}.price:disabled{background:#7d868e;cursor:not-allowed}
+.c-foods{display:flex;flex-wrap:wrap;gap:6px}.c-foods span{display:flex;align-items:center;gap:3px;padding:2px 9px 2px 4px;border-radius:10px;background:var(--sand);font-weight:800}.c-foods img{width:28px;height:28px}
 @media (max-width:760px){
   .c-top{inset:8px 8px auto;gap:6px}
   .c-res{gap:8px 18px;padding-left:8px}
@@ -141,13 +162,16 @@ body:has(#city:not([hidden])) #toast{left:14px;top:78px;transform:none;max-width
   .c-round{width:44px;height:44px}
   .c-alerts{top:102px;left:8px;transform:none;justify-content:flex-start;max-width:calc(100% - 76px)}.c-alert{font-size:14px;padding:2px 10px}
   .c-zoom{right:8px;top:auto;bottom:120px;transform:none}
-  .c-dock{gap:8px;padding:0 8px 12px;width:100%}.c-act{flex:1;width:auto;height:76px;border-radius:16px}.c-act img{width:48px;height:48px}.c-act b{font-size:14px}.c-act kbd{display:none}.c-badge{right:-2px;font-size:12px;padding:0 6px}
+  .c-dock{gap:6px;padding:0 6px 12px;width:100%}.c-act{flex:1;width:auto;height:76px;border-radius:16px}.c-act img{width:48px;height:48px}.c-act b{font-size:14px}.c-act kbd{display:none}.c-badge{right:-2px;font-size:12px;padding:0 6px}
   .c-bar{flex-wrap:wrap;margin-bottom:12px}.c-bar p{flex:1 1 160px}.c-bar .btn{flex:1 0 auto}
+  .c-goal{display:none}
+  .c-act{padding:0 1px 4px}.c-act b{font-size:13px;white-space:nowrap}.c-act img{width:42px;height:42px}
+  .c-skills{left:10px;right:auto;bottom:186px;gap:8px}.c-skills button{width:72px;height:62px;border-radius:16px}.c-skills img{width:36px;height:36px}.c-skills b{font-size:12px}
   .c-drawer{width:calc(100% - 12px);margin-bottom:6px;max-height:62vh;overflow:auto}
   .c-dhead h2{font-size:20px}.c-dhead h2 small{display:block;margin:0;font-size:14px}.c-tabs span{font-size:15px}
   .c-card{flex-basis:128px}.c-cmds .btn{flex:1 1 auto;padding:5px 10px}
   body:has(#city:not([hidden])) #toast{left:8px;top:232px;max-width:calc(100% - 80px)}
 }
 @media (max-height:520px){.c-act{height:62px}.c-act img{width:40px;height:40px}.c-dock{padding-bottom:9px}.c-card>img{width:44px;height:44px}.c-cards{padding:8px 14px}.c-drawer{max-height:76vh;overflow:auto}.c-zoom{top:44%}}
-@media (min-width:761px) and (max-width:1300px){body:has(#city:not([hidden])) #toast{top:128px}}
+@media (min-width:761px) and (max-width:1300px){body:has(#city:not([hidden])) #toast{top:186px}.c-goal{top:126px}}
 @media (max-width:760px){body:has(#city:not([hidden])):has(.modal.on) #toast{top:6px}}

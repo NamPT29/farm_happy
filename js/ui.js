@@ -335,7 +335,7 @@ $('dataImport').onclick = () => {
     purse = typeof obj.nongtrai_vi === 'number' ? obj.nongtrai_vi : nextFree.coins; writePurse();
     const m3 = parseMaybeJson(obj.nongtrai_tudo_m3); if (m3 && typeof m3.coins === 'number') try { localStorage.setItem('nongtrai_tudo_m3', JSON.stringify(m3)); } catch (e) {}
     const de = parseMaybeJson(obj.nongtrai_deche); if (de && typeof de.stage === 'number') { EP = Object.assign({ open: false, stage: 0, b: {}, gar: {}, lost: {}, thr: {} }, de); saveEP(); }
-    const ct = parseMaybeJson(obj.nongtrai_city); if (ct && Array.isArray(ct.b)) { CT = ct; saveCity(); }
+    const ct = parseMaybeJson(obj.nongtrai_city); if (ct && Array.isArray(ct.b)) { CT = normCity(ct); UN = []; warReady = false; CBG = null; MINI = null; saveCity(); }
     if (isFree()) { newFree(freeData); S.paused = false; $('pauseBtn').textContent = 'Tạm dừng'; }
     imported.push(`Nông trại của tôi (${nf(freeData.coins)} xu, cấp ${freeData.flv || 1})`);
   }
