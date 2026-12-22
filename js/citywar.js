@@ -31,7 +31,7 @@ function fortShots(dt) {
     if (!near.length) return;
     fortCd[ci] = 1.4; near.sort((a, b) => a[0] - b[0]);
     near.slice(0, tw).forEach(([, u], q) => {
-      u.hp -= 20 * C.m * armMul(u); u.hurt = 0.18;
+      u.hp -= 20 * C.m * armMul(u); u.hurt = 0.18; struck(u, { fort: ci });
       CFX.push({ t: 'arrow', x: x + (q % 2 ? 78 : -78), y: y - 90, tx: u.x, ty: u.y - 20, life: 0.35, dur: 0.35 });
     });
   });
@@ -59,6 +59,47 @@ function drawNearRings(c) {
   c.strokeStyle = '#ffb3a8b0'; c.lineWidth = 3; c.setLineDash([14, 10]);
   CAMPS.forEach((C, ci) => { if (!fortAlive(ci)) return; const [x, y] = fortXY(ci), r = NEAR_FORT * Math.SQRT2; c.beginPath(); c.ellipse(x, y, r * TW / 2, r * TH / 2, 0, 0, 7); c.stroke(); });
   c.setLineDash([]);
+}
+
+// ---- whoever hits one of your soldiers gets hit back, whatever that soldier was doing, and comrades close by join in.
+// Only a retreat ("Gọi quân về", "Rút về") is never interrupted, and a new move order gives three seconds to break away.
+const BACK_FAR = 450;
+const canStop = u => !(u.ord && u.ord.run) && !(u.freeT > cT && u.freeT < cT + 4);
+function struck(t, by) {
+  const fresh = !t.by || cT - t.byT > 1 || cT < t.byT; if (!canStop(t)) return;
+  if (!t.by) t.byAt = [t.x, t.y];
+  // someone on the march walks on under tower fire instead of storming the tower alone
+  if (!by.u && t.ord) return;
+  // keep the first attacker until he is dealt with
+  if (!t.by || !by.u || !t.by.u || t.by.u.hp <= 0) t.by = by;
+  t.byT = cT;
+  if (!fresh || !by.u) return;
+  for (const o of UN) if (o.team > 0 && o !== t && !o.by && o.hp > 0 && Math.abs(o.x - t.x) < 170 && Math.abs(o.y - t.y) < 120 && canStop(o)) { o.by = by; o.byT = cT; o.byAt = [o.x, o.y]; }
+}
+// true = busy hitting back this step; the old order goes on afterwards
+function fightBack(u, dt, rng) {
+  const by = u.by, stop = () => { u.by = null; return false; };
+  if (peace() || !canStop(u) || cT < u.byT || cT - u.byT > (by.u ? 4 : 8)) return stop();
+  if (u.ord && u.ord.fort != null) return stop(); // storming a fortress already fights everybody in sight
+  if (Math.hypot(u.x - u.byAt[0], u.y - u.byAt[1]) > BACK_FAR) return stop();
+  if (by.u) {
+    const t = by.u; if (t.hp <= 0) return stop();
+    if (u.ord && u.ord.unit === t) return stop();
+    if (Math.hypot(t.x - u.x, t.y - u.y) <= rng) { u.byT = cT; strike(u, dt, () => hitUnit(u, t, dmgVs(u, t))); return true; }
+    // somebody else is already within reach: hit him instead of running past
+    if ((u.byS = (u.byS || 0) - dt) <= 0) { u.byS = 0.3; u.byN = nearestFoe(u, rng); }
+    const n = u.byN; if (n && n.hp > 0 && Math.hypot(n.x - u.x, n.y - u.y) <= rng) { u.byT = cT; strike(u, dt, () => hitUnit(u, n, dmgVs(u, n))); return true; }
+    stepTo(u, t.x, t.y, dt); return true;
+  }
+  if (nearestFoe(u, rng + 60)) return false; // soldiers first, the usual fighting takes care of them
+  if (by.eb) {
+    const b = by.eb; if (!CT.eb.includes(b)) return stop();
+    const [x, y] = isoXY(b.i, b.j);
+    if (Math.hypot(x - u.x, y - u.y) <= rng + 30) { u.byT = cT; strike(u, dt, () => hitEB(u, b, u.atk * leadMul(u) * (u.vsB || 1))); } else stepTo(u, x + (u.seed - 3) * 8, y + 20, dt);
+    return true;
+  }
+  if (by.fort != null && fortAlive(by.fort) && !u.ord && !u.lead && u.guard == null && !u.hg) u.ord = { fort: by.fort };
+  return stop();
 }
 
 // ---- walls and gates. Your soldiers use gates (and only climb a wall when there is no other way);

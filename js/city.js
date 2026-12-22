@@ -233,7 +233,7 @@ function autoRecruit() {
 function hitUnit(u, tgt, dmg) {
   dmg *= power(u) * guardedMul(tgt); battleHit(u, tgt.x, tgt.y);
   if (tgt.team > 0) dmg *= armMul(tgt);
-  tgt.hp -= dmg; tgt.hurt = 0.18;
+  tgt.hp -= dmg; tgt.hurt = 0.18; if (tgt.team > 0) struck(tgt, { u });
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: tgt.x, ty: tgt.y - 20, life: 0.3, dur: 0.3 });
   else if (Math.random() < 0.5) CFX.push({ t: 'img', img: 'collision', x: (u.x + tgt.x) / 2, y: tgt.y - 22, life: 0.2, s: 26 });
 }
@@ -332,6 +332,7 @@ const dmgVs = (u, t) => u.atk * ((EU[u.k].vs && EU[u.k].vs[t.k]) || 1) * leadMul
 function stepUnit(u, dt) {
   const d = EU[u.k], rng = d.rng * 1.4 + 18;
   u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, (u.lunge || 0) - dt); if (u.rush > 0) u.rush -= dt;
+  if (u.team > 0 && u.by && fightBack(u, dt, rng)) return;
   // soldiers sent to attack stay where the fight ends (they only go home when you call them back);
   // fort guards and Nhà thủ guards still return to their posts
   if (u.team > 0 && u.ord && !u.ord.move && u.guard == null && !u.hg) u.post = [u.x, u.y];
@@ -472,7 +473,7 @@ function enemyTowers(dt) {
     let best = null, bd = TOWER_RNG;
     for (const u of UN) { if (u.team < 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
     if (!best) continue;
-    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m * armMul(best); best.hurt = 0.18;
+    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m * armMul(best); best.hurt = 0.18; struck(best, { eb: b });
     CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
   }
 }
@@ -592,7 +593,7 @@ function truClick(e, ci) {
     const n = Math.min(free.length, Math.max(1, st.tru.n - guardsOf(ci).length));
     sendGuards(ci, free.slice(0, n)); toast(`Điều ${n} quân tới giữ ${CAMPS[ci].name}`);
   }
-  else if (e.target.closest('#truCall')) { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); guardsOf(ci).forEach((u, q) => { u.guard = undefined; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20] }; }); st.tru.n = 0; saveCity(); toast('Quân giữ thành rút về nhà'); }
+  else if (e.target.closest('#truCall')) { const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); guardsOf(ci).forEach((u, q) => { u.guard = undefined; u.ord = { move: [x + (q % 6) * 30 - 75, y + Math.floor(q / 6) * 20], run: true }; }); st.tru.n = 0; saveCity(); toast('Quân giữ thành rút về nhà'); }
   else return;
   cSideKey = ''; openTru(ci);
 }
@@ -1186,7 +1187,7 @@ function callHome() {
     const d = dest.filter(d => d.n < cap).sort((a, b) => Math.hypot(a.xy[0] - u.x, a.xy[1] - u.y) - Math.hypot(b.xy[0] - u.x, b.xy[1] - u.y))[0];
     const q = d.n++, a = q * 2.4, r = 50 + (q % 4) * 35;
     let p = [d.xy[0] + Math.cos(a) * r, d.xy[1] + 40 + Math.sin(a) * r * 0.55]; if (!walkable(...p)) p = [d.xy[0], d.xy[1] + 50];
-    u.sel = false; u.guard = d.ci >= 0 && u.k !== 'tuong' ? d.ci : undefined; u.ord = { move: p };
+    u.sel = false; u.guard = d.ci >= 0 && u.k !== 'tuong' ? d.ci : undefined; u.ord = { move: p, run: true };
   }
   toast(dest.length > 1 ? `Chia ${units.length} quân đều về nhà và ${dest.length - 1} thành đã chiếm (khoảng ${cap} quân mỗi nơi)` : 'Toàn quân rút về giữ thành');
 }
@@ -1213,7 +1214,7 @@ function cityClick(wx, wy) {
     if (fort >= 0) { for (const u of sel) u.ord = { fort }; toast(`Toàn quân đánh ${CAMPS[fort].name}!`); return; }
     if (!walkable(wx, wy)) { toast('Quân bộ không đi trên biển được'); return; }
     const n = sel.length, cols = Math.ceil(Math.sqrt(n));
-    sel.forEach((u, q) => { u.sent = true; u.ord = { move: [wx + (q % cols - cols / 2) * 34, wy + (Math.floor(q / cols) - cols / 2) * 22] }; });
+    sel.forEach((u, q) => { u.sent = true; u.by = null; u.freeT = cT + 3; u.ord = { move: [wx + (q % cols - cols / 2) * 34, wy + (Math.floor(q / cols) - cols / 2) * 22] }; });
     CFX.push({ t: 'img', img: 'triangular-flag', x: wx, y: wy - 16, life: 0.8, s: 30 });
     return;
   }

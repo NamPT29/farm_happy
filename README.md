@@ -67,3 +67,4 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Độ trâu: mọi công trình của ta có máu gấp 10 lần số gốc trong bảng `CB`, tháp canh và trụ cấp 3 gấp 20 lần và bắn mạnh gấp đôi. Nhà của giặc giữ nguyên.
 - Trụ giữ thành có thanh máu: giặc phải phá trụ rồi mới chiếm lại được thành.
 - Thành quanh Nhà thủ: bấm Nhà thủ để xây vòng tường bán kính 5 ô. Còn từ nửa số ô trở lên thì quân, nhà bên trong và chính bức tường giảm thêm 50% sát thương (quân tổng cộng giảm 60%).
+- Phản công: quân ta bị đánh thì quay lại đánh kẻ đó, quân đứng gần cũng xông vào, xong thì làm tiếp lệnh cũ. Đuổi tối đa khoảng 450 điểm ảnh. Không áp dụng khi đang rút về ("Gọi quân về", "Rút về"); quân đang hành quân thì bỏ qua tháp bắn.
