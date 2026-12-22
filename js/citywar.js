@@ -112,7 +112,7 @@ function lineTiles(a, z) {
 }
 const lineFree = d => lineTiles(d.a, d.z).filter(([i, j]) => fits(cSel, i, j));
 function buildLine(d) {
-  const c = CB[cSel].cost, list = lineFree(d), n = Math.min(list.length, Math.floor(gold() / c));
+  const c = bCost(cSel), list = lineFree(d), n = Math.min(list.length, Math.floor(gold() / c));
   if (!list.length) { toast('Không có ô trống trên đường này'); return; }
   if (!n) { toast(`Cần ${nf(c)} xu`); return; }
   for (const [i, j] of list.slice(0, n)) CT.b.push({ k: cSel, i, j, lv: 1, c: 0 });
@@ -138,7 +138,7 @@ function ringPlan() {
   const free = ring.filter(([i, j]) => { const b = cAt(i, j); return !b || b.k === 'duong' || b.k === 'cay'; });
   const isG = ([i, j]) => { const b = cAt(i, j); return gates.has(i * CN + j) || (b && b.k === 'duong'); };
   const g = free.filter(isG), w = free.filter(t => !isG(t));
-  return { walls: w, gates: g, cost: w.length * CB.tuongda.cost + g.length * CB.cong.cost };
+  return { walls: w, gates: g, cost: w.length * bCost('tuongda') + g.length * bCost('cong') };
 }
 function askRing() {
   const p = ringPlan(), n = p.walls.length + p.gates.length;
@@ -200,14 +200,14 @@ const foodVal = k => Math.max(2, Math.round(ITEMS[k].sell / 5));
 const foodCap = () => 300 + CT.b.filter(b => b.k === 'kholuong' && !b.ruin).reduce((s, b) => s + 2000 * b.lv, 0);
 const foodNeed = () => myUnits().reduce((s, u) => s + (FOOD_EAT[u.k] || 1), 0);
 const fed = () => CT.food > 0;
-const power = u => (u.rush > 0 ? 1.5 : 1) * (u.team > 0 && CT.food > 0 ? FOOD_BONUS : 1);
+const power = u => (u.rush > 0 ? 1.5 : 1) * (u.team > 0 ? (CT.food > 0 ? FOOD_BONUS : 1) * resAtk() : 1);
 const farmFood = () => farmLive() ? FOOD_ITEMS.filter(k => S.wh[k] > 0).map(k => [k, S.wh[k]]) : [];
 // take goods out of the farm warehouse, cheapest first; keep = leave factory inputs alone
 function shipFood(keep) {
   if (!farmLive()) return 0;
   const cap = foodCap(), need = keep ? neededInputs() : null; let got = 0;
   for (const [k] of farmFood().sort((a, b) => ITEMS[a[0]].sell - ITEMS[b[0]].sell)) {
-    const v = foodVal(k), spare = need && need.has(k) ? 3 : 0;
+    const v = foodVal(k), spare = (need && need.has(k) ? 3 : 0) + shipKeep(k);
     while (S.wh[k] > spare && CT.food + v <= cap) { S.wh[k]--; CT.food += v; got += v; }
   }
   if (got) stat('food', got);
@@ -269,7 +269,7 @@ function skillTick(dt) {
   for (const k in CT.sk) if (CT.sk[k] > 0) CT.sk[k] = Math.max(0, CT.sk[k] - dt);
   for (const r of RAIN) {
     r.t -= dt; if (r.t > 0) continue;
-    r.t = 0.55; r.n--; sfx('thud');
+    r.t = 0.55; r.n--; cSfx('arrow', r.x, r.y); cSfx('arrow', r.x, r.y, true);
     for (let q = 0; q < 14; q++) { const a = rnd(0, 6.28), d = Math.sqrt(Math.random()) * RAIN_R, px = r.x + Math.cos(a) * d, py = r.y + Math.sin(a) * d / 1.4; CFX.push({ t: 'arrow', x: px - 60, y: py - 260, tx: px, ty: py, life: 0.4, dur: 0.4 }); }
     // part flat, part percentage, so it stays useful against the strongest armies; bosses only take the small part
     for (const u of UN) if (u.team < 0 && u.hp > 0 && Math.hypot(u.x - r.x, (u.y - r.y) * 1.4) < RAIN_R) { u.hp -= 25 + u.max * (u.k === 'trum' ? 0.01 : 0.07); u.hurt = 0.2; }
@@ -283,7 +283,7 @@ function drawWarFx(c) {
   if (cdrag && cdrag.line) {
     const all = lineTiles(cdrag.a, cdrag.z); let n = 0;
     for (const [i, j] of all) { const [x, y] = isoXY(i, j), ok = fits(cSel, i, j); n += ok; diamond(c, x, y); c.fillStyle = ok ? '#5fe36a88' : '#ff5b4f66'; c.fill(); }
-    const [x, y] = isoXY(...cdrag.z); cText(c, `${n} ô · ${nf(n * CB[cSel].cost)} xu`, x, y - 46, 18, n * CB[cSel].cost <= gold() ? '#ffd54a' : '#ff9b8f');
+    const [x, y] = isoXY(...cdrag.z); cText(c, `${n} ô · ${nf(n * bCost(cSel))} xu`, x, y - 46, 18, n * bCost(cSel) <= gold() ? '#ffd54a' : '#ff9b8f');
   }
 }
 
@@ -311,7 +311,7 @@ function endlessWave() {
   for (let q = 0; q < waveN(w); q++) add(pickG(waveKind(w)[1]));
   if (w % 5 === 0) for (let q = 0; q < 1 + Math.floor(w / 20); q++) add('trum');
   E1.run = true; CT.raidOn = { lost: 0 };
-  toast(`⚔️ Đợt ${w}: ${made} quân ${waveKind(w)[0]} đang kéo đến!`);
+  cSfx('horn'); toast(`⚔️ Đợt ${w}: ${made} quân ${waveKind(w)[0]} đang kéo đến!`);
 }
 function endlessTick(dt) {
   const E1 = CT.end; if (!E1.on || peace()) return;
@@ -339,6 +339,9 @@ const MAINQ = [
   { t: 'Chở 200 lương từ nông trại', img: 'sheaf-of-rice', n: 200, v: () => CT.stat.food || 0, r: 15000, go: 'food' },
   { t: 'Đạt 60 điểm hạnh phúc', img: 'fountain', n: 60, v: cJoy, r: 30000, go: 'build:vc' },
   { t: 'Tuyển 1 tướng quân', img: 'crown', n: 1, v: () => generals().length, r: 40000, go: 'build:qs' },
+  { t: 'Xây Học viện', img: 'books', n: 1, v: () => cnt(b => b.k === 'hocvien'), r: 30000, go: 'build:tm' },
+  { t: 'Nghiên cứu xong 3 bậc', img: 'scroll', n: 3, v: () => CT.res.kt + CT.res.qs + CT.res.pt, r: 60000, go: 'res' },
+  { t: 'Giao hàng cho 1 chuyến tàu', img: 'passenger-ship', n: 1, v: () => CT.stat.ship || 0, r: 60000, go: 'build:bien' },
   { t: 'Dùng kỹ năng tướng 3 lần', img: 'dashing-away', n: 3, v: () => CT.stat.skill || 0, r: 30000 },
   { t: 'Chiếm 3 thành', img: 'triangular-flag', n: 3, v: forts, r: 100000, go: 'war' },
   { t: 'Chiếm 6 thành', img: 'triangular-flag', n: 6, v: forts, r: 250000, go: 'war' },
@@ -356,6 +359,7 @@ const SIDEQ = {
   clean:   { t: () => 'Chặn 1 đợt giặc không mất nhà', img: 'shield', n: () => 1, ok: () => !allTaken() || CT.end.on, x: 2 },
   skill:   { t: n => `Dùng kỹ năng tướng ${n} lần`, img: 'crown', n: () => 3, ok: () => generals().length > 0 },
   food:    { t: n => `Chở ${nf(n)} lương từ nông trại`, img: 'sheaf-of-rice', n: () => Math.max(100, foodNeed() * 2), ok: farmLive, go: 'food' },
+  ship:    { t: () => 'Giao đủ hàng cho 1 chuyến tàu', img: 'passenger-ship', n: () => 1, ok: () => farmLive() && hasPort(), go: 'port', x: 2 },
 };
 const mainQ = () => MAINQ[CT.main] || null;
 const sideV = q => (CT.stat[q.k] || 0) - q.b;
@@ -384,7 +388,7 @@ function warPlus(dt) {
     if (!CT.raidOn.lost) { stat('clean', 1); toast('🛡 Đã chặn đợt giặc, không mất nhà nào!'); }
     CT.raidOn = null;
   }
-  // walls mend by themselves once nobody has hit them for ten seconds
-  for (const b of CT.b) if (isWall(b) && b.hp != null) { const m = bHpMax(b); if (b.hp < m && (b.hitT == null || b.hitT > cT || cT - b.hitT > 10)) b.hp = Math.min(m, b.hp + m * 0.01 * dt); }
+  // walls and houses mend by themselves once nobody has hit them for ten seconds
+  for (const b of CT.b) if (b.hp != null && !b.ruin && !b.fix) { const m = bHpMax(b); if (b.hp < m && (b.hitT == null || b.hitT > cT || cT - b.hitT > 10)) b.hp = Math.min(m, b.hp + m * 0.01 * dt); }
   if ((qT -= dt) <= 0) { qT = 1; questFill(); }
 }

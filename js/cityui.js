@@ -9,7 +9,7 @@ const cSet = (id, v) => { const e = $(id); if (e.textContent !== v) e.textConten
 const cShow = (id, on) => { const e = $(id); if (e.hidden === on) e.hidden = !on; };
 const short = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' tỷ' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' tr' : nf(n);
 const troopKinds = ['kiem', 'giao', 'cung', 'ky', 'voi', 'tky', 'tuong'];
-const upkeep = () => Math.round(myUnits().reduce((s, u) => s + CU[u.k].cost * UPKEEP, 0));
+const upkeep = () => Math.round(myUnits().reduce((s, u) => s + CU[u.k].cost * upkeepRate(), 0));
 
 function openDrawer(d) {
   cDrawer = cDrawer === d ? null : d;
@@ -26,6 +26,8 @@ function buildCard(k, pop) {
   if (d.joy) t.push(`<span class="t">+${d.joy} 😊</span>`);
   if (d.trains) t.push(`<span class="t">Luyện ${d.trains.map(x => EU[x].name).join(', ')}</span>`);
   if (d.tower) t.push(`<span class="t">Bắn ${d.tower[0]} sát thương</span>`);
+  if (k === 'hocvien') t.push('<span class="t">Mở cây nghiên cứu</span>');
+  if (k === 'cang') t.push('<span class="t">Đón tàu buôn</span>');
   if (k === 'tuongda') t.push('<span class="t">Chặn đường giặc</span><span class="t">Kéo để xây dãy</span>');
   if (k === 'cong') t.push('<span class="t">Quân ta đi qua được</span>');
   if (k === 'kholuong') t.push('<span class="t">Chứa thêm 2.000 lương</span>');
@@ -34,9 +36,9 @@ function buildCard(k, pop) {
   if (k === 'duong') t.push('<span class="t">Nhà sát đường thu đủ tiền</span>');
   if (d.on === 'sand') t.push('<span class="t sand">Trên bãi cát</span>');
   if (d.on === 'sea') t.push('<span class="t sea">Trên biển</span>');
-  return `<button class="c-card ${lock ? 'lock' : ''}" data-cb="${k}" data-cost="${d.cost}">
+  return `<button class="c-card ${lock ? 'lock' : ''}" data-cb="${k}" data-cost="${bCost(k)}">
     ${d.img ? `<img src="img/${d.img}.png" alt="">` : '<i class="road" aria-hidden="true"></i>'}<b>${d.name}</b><span class="ts">${t.join('')}</span>
-    <span class="price">${lock ? `<img src="img/locked.png" alt="">Cần ${d.req} dân` : ic('coin') + nf(d.cost)}</span></button>`;
+    <span class="price">${lock ? `<img src="img/locked.png" alt="">Cần ${d.req} dân` : ic('coin') + nf(bCost(k))}</span></button>`;
 }
 function drawBuild() {
   const pop = cPop();
@@ -88,6 +90,8 @@ function drawQuest() {
 }
 function openGo(go) {
   if (go === 'food') { cDrawer = null; openFood(); return; }
+  if (go === 'port') { cDrawer = null; openPort(); return; }
+  if (go === 'res') { const h = CT.b.find(b => b.k === 'hocvien'); if (h) { cDrawer = null; openCB(h); return; } go = 'build:tm'; }
   const [d, tab] = go.split(':'); if (tab) cTab = tab; cDrawer = d; cDrawKey = '';
 }
 function drawDrawer() {
@@ -95,7 +99,7 @@ function drawDrawer() {
   for (const b of $('cDock').querySelectorAll('[data-dock]')) b.classList.toggle('on', b.dataset.dock === cDrawer);
   if (!cDrawer) { cDrawKey = ''; return; }
   const mine = myUnits();
-  const key = cDrawer === 'build' ? ['b', cTab, ...Object.keys(CB).map(k => +(cPop() < (CB[k].req || 0)))].join()
+  const key = cDrawer === 'build' ? ['b', cTab, ...Object.keys(CB).map(k => +(cPop() < (CB[k].req || 0))), CT.res.kt].join()
     : cDrawer === 'army' ? ['a', peace(), armyCap(), CT.assault && CT.assault.ci, ...troopKinds.map(k => mine.filter(u => u.k === k).length), ...CT.b.filter(b => CB[b.k].trains).map(b => b.k + b.lv + !!b.auto + !!b.ruin)].join()
       : cDrawer === 'quest' ? ['q', CT.main, mainQ() && Math.floor(mainQ().v() / mainQ().n * 50), ...CT.side.map(q => q.k + q.b + '/' + Math.floor(Math.min(1, sideV(q) / q.n) * 50))].join()
       : ['w', CT.end.on, CT.end.wave, CT.assault && CT.assault.ci, UN.filter(u => u.sel).length, ...CT.camps.map((c, ci) => c.dead ? 'x' + guardsOf(ci).length : 1)].join();
@@ -118,8 +122,8 @@ function drawBar() {
   else if (cMode === 'rally') { key = 'r'; html = `${ic('triangular-flag')}<p><b>Đặt điểm tập kết</b>Bấm bản đồ, lính mới sẽ tự ra đó</p><button class="btn n" data-bar="x">Thôi</button>`; }
   else if (cSel) {
     const d = CB[cSel], where = d.on === 'sea' ? 'ô biển sáng' : d.on === 'sand' ? 'ô bãi cát sáng' : 'ô sáng';
-    key = 'b' + cSel + (gold() < d.cost);
-    html = `${d.img ? ic(d.img) : '<i class="road" aria-hidden="true"></i>'}<p><b>${d.name} · ${nf(d.cost)} xu</b>${gold() < d.cost ? '<em>Chưa đủ xu</em>' : LINES.has(cSel) ? 'Bấm một ô, hoặc kéo để xây cả dãy' : cSel === 'cong' ? 'Bấm vào ô sáng, ô đường hoặc ô tường' : `Bấm vào ${where} để xây`}</p><button class="btn b" data-dock="build">Đổi nhà</button><button class="btn g" data-bar="x">Xong</button>`;
+    const cost = bCost(cSel); key = 'b' + cSel + (gold() < cost);
+    html = `${d.img ? ic(d.img) : '<i class="road" aria-hidden="true"></i>'}<p><b>${d.name} · ${nf(cost)} xu</b>${gold() < cost ? '<em>Chưa đủ xu</em>' : LINES.has(cSel) ? 'Bấm một ô, hoặc kéo để xây cả dãy' : cSel === 'cong' ? 'Bấm vào ô sáng, ô đường hoặc ô tường' : `Bấm vào ${where} để xây`}</p><button class="btn b" data-dock="build">Đổi nhà</button><button class="btn g" data-bar="x">Xong</button>`;
   }
   if (key !== cBarKey) { cBarKey = key; $('cBar').innerHTML = html; }
   cShow('cBar', !!key); cShow('cDock', !key);
@@ -136,7 +140,8 @@ function cHud() {
   cShow('cQn', qn > 0); cSet('cQn', String(qn)); $('cQn').parentNode.classList.toggle('ready', qn > 0);
   cShow('cGoal', !!mq && !cDrawer);
   if (mq) { const v = Math.min(mq.v(), mq.n), h = `<img src="img/${mq.img}.png" alt=""><span><b>${mq.t}</b><small>${v >= mq.n ? 'Xong! Bấm để nhận thưởng' : `${nf(v)}/${nf(mq.n)}`}</small></span>`; if ($('cGoal').dataset.h !== h) { $('cGoal').dataset.h = h; $('cGoal').innerHTML = h; } $('cGoal').classList.toggle('done', v >= mq.n); }
-  drawSkills();
+  drawSkills(); drawNews();
+  cSet('cSpeed', CT.speed === 2 ? 'x2' : 'x1'); $('cSpeed').classList.toggle('g', CT.speed === 2);
   cSet('cPend', short(pend)); $('cCollect').classList.toggle('ready', pend >= 100);
   // warnings
   const raid = !peace() && CT.camps.some(c => !c.dead), reb = !peace() && CT.camps.some(c => c.dead), rt = Math.max(0, CT.raidT), bt = Math.max(0, CT.rebT ?? 200);
@@ -166,7 +171,7 @@ $('cFoodBtn').onclick = openFood;
 // ---- building panel
 function queueHtml(b) {
   const q = b.q || []; if (!q.length) return '<small>Chưa luyện lính nào</small>';
-  const p = 1 - q[0].t / (CU[q[0].k].train * (1 - 0.15 * (b.lv - 1)));
+  const p = 1 - q[0].t / trainT(b, q[0].k);
   return q.map((x, n) => `<span class="${n ? '' : 'now'}">${ic(EU[x.k].img)}${n ? '' : `<i style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%"></i>`}</span>`).join('') + `<small>còn ${Math.ceil(Math.max(0, q[0].t))} giây</small>`;
 }
 function openCB(b) {
@@ -193,12 +198,14 @@ function openCB(b) {
     html += `<div class="c-stats">${st.map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join('')}</div>`;
     if (d.on === 'land' && d.inc && b.k !== 'toathi' && !nearRoad(b)) html += '<p class="c-note bad">🚧 Chưa sát đường nên chỉ thu 50%. Xây Đường ngay bên cạnh.</p>';
     if (d.trains) {
-      html += `<h3>Tuyển lính <small>${myUnits().length + queued()}/${armyCap()} quân</small></h3><div class="c-recs">` + d.trains.map(k => `<button data-rec="${k}" ${gold() < CU[k].cost ? 'disabled' : ''}><img src="img/${EU[k].img}.png" alt=""><span><b>${EU[k].name}</b><small>${EU[k].desc}</small><small>Luyện ${Math.round(CU[k].train * (1 - 0.15 * (b.lv - 1)))} giây · lương ${nf(CU[k].cost * UPKEEP)} xu/phút</small></span><span class="price green">${ic('coin')}${nf(CU[k].cost)}</span></button>`).join('') + '</div>';
+      html += `<h3>Tuyển lính <small>${myUnits().length + queued()}/${armyCap()} quân</small></h3><div class="c-recs">` + d.trains.map(k => `<button data-rec="${k}" ${gold() < CU[k].cost ? 'disabled' : ''}><img src="img/${EU[k].img}.png" alt=""><span><b>${EU[k].name}</b><small>${EU[k].desc}</small><small>Luyện ${Math.round(trainT(b, k))} giây · lương ${nf(CU[k].cost * upkeepRate())} xu/phút</small></span><span class="price green">${ic('coin')}${nf(CU[k].cost)}</span></button>`).join('') + '</div>';
       html += `<div class="c-queue" id="cbQ">${queueHtml(b)}</div>`;
       html += `<button class="c-switch" id="cbAuto" role="switch" aria-checked="${!!b.auto}"><span><b>Tự động xuất quân</b><small>Luyện lính liên tục, luôn giữ lại ${nf(AUTO_RESERVE)} xu</small></span><i></i></button>`;
-      if (b.k === 'tuong') html += `<h3>Tướng <small>${generals().length}/${genCap()}</small></h3>` + (generals().map((g, q) => `<div class="row"><img class="ic" src="img/prince.png" alt=""><span class="nm">Tướng ${q + 1} · ${followersOf(g).length}/${LEAD} quân<br><small>Máu ${nf(g.hp)}/${nf(g.max)} · quân theo tướng đánh mạnh hơn 20%</small></span><button class="btn b" data-fill="${g.id}" ${followersOf(g).length >= LEAD ? 'disabled' : ''}>Bổ sung quân</button></div>`).join('') || '<p class="c-note">Chưa có tướng. Tuyển tướng ở trên.</p>');
+      if (b.k === 'tuong') html += `<h3>Tướng <small>${generals().length}/${genCap()}</small></h3>` + (genRows() || '<p class="c-note">Chưa có tướng. Tuyển tướng ở trên.</p>');
     }
     if (b.k === 'kholuong') html += foodHtml();
+    if (b.k === 'hocvien') html += resHtml(b);
+    if (b.k === 'cang') html += shipHtml();
     if (isWall(b) && b.lv < 3) { const q = wallsAt(b.lv).length, wc = wallsCost(b.lv); html += `<button class="btn b c-wide" id="cbWalls" ${gold() < wc ? 'disabled' : ''}>Nâng cả ${q} ô cấp ${b.lv} ${ic('coin')} ${nf(wc)}</button>`; }
     html += uc != null ? `<button class="btn g c-wide" id="cbUp" ${gold() < uc ? 'disabled' : ''}>Nâng lên cấp ${b.lv + 1} ${ic('coin')} ${nf(uc)}</button>` : '<p class="c-note good">Đã đạt cấp tối đa</p>';
   }
@@ -232,7 +239,7 @@ document.querySelector('.c-bottom').addEventListener('click', e => {
   else if ((v = at('cm'))) cCommand(v);
   else if ((v = at('cb'))) {
     if (cPop() < (CB[v].req || 0)) { toast(`${CB[v].name} mở khi thành phố có ${CB[v].req} dân`); return; }
-    if (gold() < CB[v].cost) { toast(`Cần ${nf(CB[v].cost)} xu để xây ${CB[v].name}`); return; }
+    if (gold() < bCost(v)) { toast(`Cần ${nf(bCost(v))} xu để xây ${CB[v].name}`); return; }
     cSel = v; cMode = 'build'; cDrawer = null; sfx('pop');
   } else if (at('ring')) { cDrawer = null; askRing(); }
   else if ((v = at('claim'))) questClaim(v);
@@ -249,7 +256,7 @@ document.querySelector('.c-bottom').addEventListener('click', e => {
 });
 $('cFire').onclick = () => { if (cAlarm) cLook(cAlarm.x, cAlarm.y); };
 $('cHomeBtn').onclick = () => cLook(...isoXY(HOME[0], HOME[1] - 1));
-$('cHow').onclick = () => openM('mCityHow');
+$('cHow').onclick = () => { paintSettings(); openM('mCityHow'); };
 for (const id of ['mCB', 'mCityHow']) $(id).addEventListener('click', e => { if (e.target === $(id)) closeM(id); });
 addEventListener('keydown', e => {
   if ($('city').hidden) return;
@@ -257,6 +264,7 @@ addEventListener('keydown', e => {
   if (document.querySelector('.modal.on') || e.ctrlKey || e.metaKey || e.altKey) return;
   const d = { b: 'build', q: 'army', m: 'war', n: 'quest' }[e.key.toLowerCase()], p = { ArrowUp: [0, -90], ArrowDown: [0, 90], ArrowLeft: [-120, 0], ArrowRight: [120, 0] }[e.key];
   if (d) openDrawer(d);
+  if (e.key.toLowerCase() === 'x') $('cSpeed').click();
   if ('123'.includes(e.key) && generals().length) useSkill(Object.keys(SKILLS)[e.key - 1]);
   if (p) { e.preventDefault(); cCam(ccx + p[0], ccy + p[1]); }
 });

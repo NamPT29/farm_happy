@@ -7,7 +7,7 @@ const IMGS = ['chicken', 'duck', 'ewe', 'honeybee', 'cow', 'pig', 'bear', 'dog',
   'birthday-cake', 'pizza', 'chocolate-bar', 'dress', 'wrapped-gift', 'hamburger', 'glowing-star', 'police-officer',
   'lion', 'hospital', 'adhesive-bandage', 'face-with-head-bandage', 'crossed-swords', 'zzz', 'worker', 'farmer2',
   'bow-and-arrow', 'horse', 'elephant', 'person-fencing', 'shield', 'pick', 'gem-stone', 'crown', 'triangular-flag', 'fire', 'hammer', 'ninja', 'trophy', 'skull', 'world-map', 'robot', 'classical-building', 'dagger', 'military-helmet', 'guard', 'mechanic',
-  'office-building', 'hotel', 'department-store', 'ferris-wheel', 'ship', 'passenger-ship', 'convenience-store', 'cityscape', 'beach-with-umbrella', 'palm-tree', 'sailboat', 'houses', 'school', 'bank', 'horse-racing', 'prince', 'military-medal', 'building-construction', 'roller-coaster', 'speedboat', 'stadium', 'bust-in-silhouette', 'sheaf-of-rice'];
+  'office-building', 'hotel', 'department-store', 'ferris-wheel', 'ship', 'passenger-ship', 'convenience-store', 'cityscape', 'beach-with-umbrella', 'palm-tree', 'sailboat', 'houses', 'school', 'bank', 'horse-racing', 'prince', 'military-medal', 'building-construction', 'roller-coaster', 'speedboat', 'stadium', 'bust-in-silhouette', 'sheaf-of-rice', 'books', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5'];
 const IM = {};
 let imgsLeft = IMGS.length;
 for (const n of IMGS) { const i = new Image(); i.onload = i.onerror = () => { imgsLeft--; }; i.src = 'img/' + n + '.png'; IM[n] = i; }

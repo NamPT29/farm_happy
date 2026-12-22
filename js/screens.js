@@ -5,10 +5,14 @@ function simulate(dt, bg) {
   const modal = !bg && document.querySelector('.modal.on');
   if (S && !$('game').hidden) { if (!S.paused && !S.done && !modal) update(dt); return; }
   if (E && !$('empire').hidden) { if (!E.paused && !E.done && !modal) eUpdate(dt); }
-  else if (!$('city').hidden) cityUpdate(dt);
+  else if (!$('city').hidden) { for (let n = CT.speed === 2 ? 2 : 1; n > 0; n--) { cityUpdate(dt); farmBehind(dt); } return; } // x2 speeds up both the city and the farm feeding it
   else return;
-  // the farm keeps producing (and runs itself) while you are in the empire or the city
-  if (farmLive() && !S.done) { MUTE = true; FARM_BG = true; try { update(dt); } finally { MUTE = false; FARM_BG = false; } }
+  farmBehind(dt);
+}
+// the farm keeps producing (and runs itself) while you are in the empire or the city
+function farmBehind(dt) {
+  if (!farmLive() || S.done) return;
+  MUTE = true; FARM_BG = true; try { update(dt); } finally { MUTE = false; FARM_BG = false; }
 }
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; lastSim = now;

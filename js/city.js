@@ -16,6 +16,7 @@ const CB = {
   chungcu:  { name: 'Chung cư',       img: 'office-building',    cost: 35000,  on: 'land', cat: 'o',   inc: 28,  pop: 40, req: 50, hp: 800 },
   cho:      { name: 'Siêu thị',       img: 'convenience-store',  cost: 15000,  on: 'land', cat: 'tm',  inc: 12,  joy: 3,  req: 10 },
   truong:   { name: 'Trường học',     img: 'school',             cost: 20000,  on: 'land', cat: 'tm',  joy: 8,  req: 30 },
+  hocvien:  { name: 'Học viện',       img: 'books',              cost: 30000,  on: 'land', cat: 'tm',  joy: 4,  req: 40, hp: 1500 },
   nganhang: { name: 'Ngân hàng',      img: 'bank',               cost: 60000,  on: 'land', cat: 'tm',  inc: 55,  req: 120, hp: 900 },
   tttm:     { name: 'Trung tâm thương mại', img: 'department-store', cost: 80000, on: 'land', cat: 'tm', inc: 70, joy: 4, req: 160, hp: 900 },
   congvien: { name: 'Đài phun nước',  img: 'fountain',           cost: 5000,   on: 'land', cat: 'vc',  joy: 5,  req: 4 },
@@ -46,7 +47,8 @@ const CB = {
 const CCAT = [['qs', 'Quân sự'], ['ha', 'Hạ tầng'], ['o', 'Nhà ở'], ['tm', 'Dịch vụ'], ['vc', 'Vui chơi'], ['bien', 'Trên biển']];
 const CLV = { mul: [1, 1.8, 3], cost: [1.5, 3] }; // level income multiplier, upgrade cost x base price
 const CAP_SEC = 120; // a building holds at most this many seconds of income
-const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * (1 + 0.5 * (b.lv - 1)));
+const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * (1 + 0.5 * (b.lv - 1)) * resHp(b));
+const bCost = k => Math.round(CB[k].cost * (R('kt', 3) ? 0.9 : 1));
 // troops are expensive here; upkeep is charged every minute
 const CU = {
   kiem: { cost: 150,  train: 6 },  giao: { cost: 180, train: 7 }, cung: { cost: 200, train: 8 },
@@ -56,7 +58,7 @@ Object.defineProperty(EU, 'tky', { enumerable: false, value: { name: 'Thiết k�
 Object.defineProperty(EU, 'trum', { enumerable: false, value: { name: 'Trùm giặc', img: 'elephant', b: 'linh', hp: 6000, atk: 80, rng: 60, cd: 1.6, sp: 34, size: 190, vsB: 3, desc: 'Trùm của đợt giặc' } });
 Object.defineProperty(EU, 'tuong', { enumerable: false, value: { name: 'Tướng quân', img: 'prince', b: 'tuong', hp: 2600, atk: 70, rng: 40, cd: 0.9, sp: 58, size: 78, desc: 'Dẫn tối đa 20 quân, quân đánh quanh chỗ tướng đứng' } });
 CU.tky = { cost: 4000, train: 18 }; CU.tuong = { cost: 20000, train: 30 }; CU.trum = { cost: 25000, train: 1 };
-const LEAD = 20, LEAD_R = 300;
+const LEAD_R = 300;
 const UPKEEP = 0.01, TOWER_RNG = 270, SIGHT = 230;
 // enemy armies (weakest first); c = fortress tile, m = troop strength multiplier, g = garrison
 // st = style (see FSTYLE in citywar.js): what the garrison is made of and what beats it
@@ -115,12 +117,14 @@ function normCity(c) {
   for (const st of c.camps) if (st.dead) st.won = true; // the full reward is paid only once
   c.stat = c.stat || {}; c.main = c.main || 0; c.side = c.side || [];
   c.food = c.food ?? 150; c.sk = c.sk || {}; c.end = c.end || { wave: 1, best: 0 };
+  c.res = c.res || { kt: 0, qs: 0, pt: 0, main: null, now: null }; c.buf = c.buf || {}; c.hurt = c.hurt || []; c.wx = c.wx || { rain: 0, next: 150 };
+  if (!c.v3) { c.v3 = 1; if (c.main > 13) c.main += 3; } // three quests were added in the middle of the main line
   return c;
 }
 normCity(CT);
 const saveCity = () => {
   CT.ts = Date.now();
-  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), g: u.guard, h: u.hg, id: u.id, l: u.lead, fo: u.fo }));
+  if (warReady) CT.units = UN.filter(u => u.team > 0).map(u => ({ k: u.k, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), g: u.guard, h: u.hg, id: u.id, l: u.lead, fo: u.fo, nm: u.nm, xp: u.xp, sp: u.sp }));
   try { localStorage.setItem(CITY_KEY, JSON.stringify(CT)); } catch (e) {}
 };
 const cAt = (i, j) => CT.b.find(b => b.i === i && b.j === j);
@@ -129,14 +133,14 @@ const owned = (i, j) => { const z = ZONE[i] && ZONE[i][j]; return z === -1 || (z
 const fits = (k, i, j) => { const t = ter(i, j), on = CB[k].on; return !!t && owned(i, j) && !cAt(i, j) && (on === 'any' || on === t || (on === 'ground' && t !== 'sea')) && !(t !== 'land' && k === 'duong'); };
 const nearRoad = b => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => { const n = cAt(b.i + a, b.j + c); return n && (n.k === 'duong' || n.k === 'cong'); });
 const alive = b => !b.ruin;
-const cPop = () => CT.b.reduce((s, b) => s + (alive(b) ? (CB[b.k].pop || 0) * b.lv : 0), 0);
-const cJoy = () => CT.b.reduce((s, b) => s + (alive(b) ? (CB[b.k].joy || 0) * b.lv : 0), 0);
+const cPop = () => CT.b.reduce((s, b) => s + (alive(b) ? (CB[b.k].pop || 0) * b.lv : 0), CT.refugees || 0);
+const cJoy = () => CT.b.reduce((s, b) => s + (alive(b) ? (CB[b.k].joy || 0) * b.lv : 0), CT.buf.joy ? CT.buf.joy.n : 0);
 const joyMul = () => 1 + Math.min(0.6, cJoy() * 0.01);
-const armyCap = () => 6 + Math.floor(cPop() / 6);
+const armyCap = () => Math.floor((6 + Math.floor(cPop() / 6)) * (R('qs', 4) ? 1.2 : 1));
 const bLv = k => CT.b.filter(b => b.k === k && alive(b)).reduce((m, b) => Math.max(m, b.lv), 0);
-const bInc = b => { const d = CB[b.k]; if (!d.inc || b.ruin || !owned(b.i, b.j)) return 0; return d.inc * CLV.mul[b.lv - 1] * joyMul() * (d.on === 'land' && !nearRoad(b) && b.k !== 'toathi' ? 0.5 : 1); };
+const bInc = b => { const d = CB[b.k]; if (!d.inc || b.ruin || !owned(b.i, b.j)) return 0; return d.inc * CLV.mul[b.lv - 1] * joyMul() * lifeInc() * (d.on === 'land' && !nearRoad(b) && b.k !== 'toathi' ? 0.5 : 1); };
 const cInc = () => CT.b.reduce((s, b) => s + bInc(b), 0);
-function cityAccrue(sec) { for (const b of CT.b) { const v = bInc(b); if (v) b.c = Math.min(v * CAP_SEC, (b.c || 0) + v * sec); } }
+function cityAccrue(sec) { for (const b of CT.b) { const v = bInc(b); if (v) b.c = Math.min(v * (R('kt', 2) ? 300 : CAP_SEC), (b.c || 0) + v * sec); } }
 function cityCatchUp() { if (CT.ts) cityAccrue(Math.min(7200, Math.max(0, (Date.now() - CT.ts) / 1000))); CT.ts = Date.now(); }
 const CW = CN * TW, CHh = CN * TH + 220, COX = CN * TW / 2, COY = 170;
 const isoXY = (i, j) => [(i - j) * TW / 2 + COX, (i + j) * TH / 2 + COY];
@@ -158,7 +162,7 @@ const trainYard = k => ({ linh: 'linh', cung: 'ban', ngua: 'ngua', voi: 'voi', t
 const MY_BOOST = { ky: { hp: 650, atk: 20, vsB: 1.5 } };
 function mkUnit(k, team, x, y, m = 1, extra = {}) {
   const d = MY_BOOST[k] ? { ...EU[k], ...MY_BOOST[k] } : EU[k];
-  const hpM = team > 0 ? 1 + 0.2 * Math.max(0, bLv(trainYard(k)) - 1) : m * 1.1;
+  const hpM = team > 0 ? (R('qs', 5) ? 1.15 : 1) * (1 + 0.2 * Math.max(0, bLv(trainYard(k)) - 1)) : m * 1.1;
   const atkM = team > 0 ? 1 + 0.2 * bLv('ren') : m;
   const hp = Math.round(d.hp * hpM);
   return Object.assign({ k, team, x, y, hp, max: hp, vsB: d.vsB, atk: d.atk * atkM, cdT: rnd(0, 0.6), hurt: 0, seed: rnd(0, 6), moving: false, ord: null, post: [x, y], sel: false }, extra);
@@ -173,7 +177,7 @@ function spawnGarrison(ci, k) {
 function initArmies() {
   UN = []; CT.raidOn = null; if (CT.end.on) { CT.end.run = false; CT.end.t = 30; }
   seedEnemyTowns(); wallScan();
-  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); n.hp = Math.min(n.max, u.hp || n.max); if (u.g != null && CT.camps[u.g] && CT.camps[u.g].dead) n.guard = u.g; if (u.id) n.id = u.id; if (u.h) n.hg = true; if (u.l) { n.lead = u.l; n.fo = u.fo || [rnd(-100, 100), rnd(-50, 50)]; } UN.push(n); }
+  for (const u of CT.units || []) if (EU[u.k]) { const n = mkUnit(u.k, 1, u.x, u.y); if (u.k === 'tuong') genInit(n, u); n.hp = Math.min(n.max, u.hp || n.max); if (u.g != null && CT.camps[u.g] && CT.camps[u.g].dead) n.guard = u.g; if (u.id) n.id = u.id; if (u.h) n.hg = true; if (u.l) { n.lead = u.l; n.fo = u.fo || [rnd(-100, 100), rnd(-50, 50)]; } UN.push(n); }
   CAMPS.forEach((C, ci) => { if (CT.camps[ci].dead) return; for (const [k, n] of Object.entries(C.g)) for (let q = 0; q < n; q++) spawnGarrison(ci, k); });
 }
 const fortXY = ci => isoXY(...CAMPS[ci].c);
@@ -187,7 +191,7 @@ const followersOf = g => UN.filter(u => u.team > 0 && u.hp > 0 && u.lead === g.i
 function joinGeneral(g, list) {
   let n = followersOf(g).length, added = 0;
   for (const u of list) {
-    if (n >= LEAD) break;
+    if (n >= leadMax(g)) break;
     if (u === g || u.k === 'tuong' || u.lead === g.id) continue;
     const a = rnd(0, 6.28), r = rnd(50, 150);
     u.lead = g.id; u.fo = [Math.cos(a) * r, Math.sin(a) * r * 0.55]; u.guard = undefined; u.ord = null; u.sel = false; n++; added++;
@@ -196,7 +200,7 @@ function joinGeneral(g, list) {
 }
 // a new general takes up to 20 free soldiers (not guarding a fort, not with another general), nearest first
 function fillGeneral(g) {
-  const free = myUnits().filter(u => u.k !== 'tuong' && !u.lead && u.guard == null && !u.ord).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y));
+  const free = myUnits().filter(u => u.k !== 'tuong' && !u.lead && u.guard == null && !u.ord).sort((a, b) => isSp(g, b) - isSp(g, a) || Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y));
   return joinGeneral(g, free);
 }
 function recruit(b, k, quiet) {
@@ -204,9 +208,9 @@ function recruit(b, k, quiet) {
   if (b.ruin) return say('Công trình đang bị phá, hãy sửa trước');
   if (myUnits().length + queued() >= armyCap()) return say(`Quân số tối đa ${armyCap()} người. Xây thêm nhà cho dân để nuôi thêm quân.`);
   if ((b.q || []).length >= 5) return say('Mỗi nơi luyện tối đa 5 lính một lúc');
-  if (k === 'tuong' && generals().length + CT.b.reduce((s, o) => s + (o.q || []).filter(x => x.k === 'tuong').length, 0) >= genCap()) return say('Mỗi cấp Phủ tướng quân nuôi được 1 tướng. Nâng cấp hoặc xây thêm Phủ tướng.');
+  if (k === 'tuong' && generals().length + CT.hurt.length + CT.b.reduce((s, o) => s + (o.q || []).filter(x => x.k === 'tuong').length, 0) >= genCap()) return say('Mỗi cấp Phủ tướng quân nuôi được 1 tướng. Nâng cấp hoặc xây thêm Phủ tướng.');
   if (gold() < c) return say(`Cần ${nf(c)} xu`);
-  addGold(-c); (b.q = b.q || []).push({ k, t: CU[k].train * (1 - 0.15 * (b.lv - 1)) }); if (!quiet) sfx('pop'); saveGold(); cSideKey = '';
+  addGold(-c); (b.q = b.q || []).push({ k, t: trainT(b, k) }); if (!quiet) sfx('pop'); saveGold(); cSideKey = '';
   return true;
 }
 // buildings with "tự động xuất quân" on keep training troops in turn, keeping a coin reserve
@@ -224,7 +228,7 @@ function autoRecruit() {
 }
 // ---- combat
 function hitUnit(u, tgt, dmg) {
-  dmg *= power(u);
+  dmg *= power(u) * guardedMul(tgt); battleHit(u, tgt.x, tgt.y);
   if (tgt.arm && tgt.team > 0) dmg *= 1 - DEF_ARMOR;
   tgt.hp -= dmg; tgt.hurt = 0.18;
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: tgt.x, ty: tgt.y - 20, life: 0.3, dur: 0.3 });
@@ -250,19 +254,19 @@ function loseBuilding(b) {
     toast(`🔥 Giặc đã phá hủy ${CB[b.k].name}!`);
     saveCity();
   }
-  sfx('thud'); cSideKey = '';
+  cSfx('boom', x, y); cSideKey = '';
 }
 function hitBuilding(u, b, dmg) {
   if (b.ruin) return;
   b.hp = (b.hp ?? bHpMax(b)) - dmg;
   const [x, y] = isoXY(b.i, b.j);
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 40, life: 0.3, dur: 0.3 });
-  cAlarm = { x, y, t: cT, name: CB[b.k].name }; b.hitT = cT;
+  cAlarm = { x, y, t: cT, name: CB[b.k].name }; b.hitT = cT; battleHit(u, x, y, true);
   if (b.hp <= 0) loseBuilding(b);
 }
 function hitFort(u, ci, dmg) {
   const st = CT.camps[ci]; if (st.dead) return;
-  const v = dmg * (u.vsB || 1) * power(u);
+  const v = dmg * (u.vsB || 1) * power(u); battleHit(u, ...fortXY(ci), true);
   st.hp -= v;
   const [x, y] = fortXY(ci);
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 60, life: 0.3, dur: 0.3 });
@@ -278,7 +282,7 @@ function takeCamp(ci) {
   for (const b of mine) if (!cAt(b.i, b.j)) CT.b.push({ k: b.k, i: b.i, j: b.j, lv: 1, c: 0 });
   CT.eb = (CT.eb || []).filter(b => b.ci !== ci);
   const rw = fortReward(ci); st.won = true;
-  addGold(rw); saveGold(); sfx('up'); CBG = null; MINI = null; saveCity(); cSideKey = '';
+  addGold(rw); saveGold(); cSfx('cheer'); CBG = null; MINI = null; saveCity(); cSideKey = '';
   const left = CT.camps.filter(c => !c.dead).length;
   eMsg(left ? `Đã chiếm ${C.name}!` : 'Bạn đã thống nhất cả vùng đất!', `Thưởng ${nf(rw)} xu${mine.length ? `, nhận thêm ${mine.length} nhà của giặc` : ''}. Vùng đất quanh ${C.name} giờ là của bạn, có thể xây nhà cửa ở đó.` + (left ? ` Còn ${left} đạo quân giặc, chúng sẽ kéo quân đến trả thù.` : ' Mở mục Đánh giặc để thử sức với Thử thách vô tận.'), [['Tiếp tục', 'g', () => {}]]);
 }
@@ -320,7 +324,7 @@ function stepTo(u, tx, ty, dt) {
   u.moving = false; return left;
 }
 function strike(u, dt, fn) { u.moving = false; u.cdT -= dt; if (u.cdT > 0) return; u.cdT = EU[u.k].cd; u.lunge = 0.15; fn(); }
-const dmgVs = (u, t) => u.atk * ((EU[u.k].vs && EU[u.k].vs[t.k]) || 1) * (u.lead ? 1.2 : 1);
+const dmgVs = (u, t) => u.atk * ((EU[u.k].vs && EU[u.k].vs[t.k]) || 1) * leadMul(u);
 function stepUnit(u, dt) {
   const d = EU[u.k], rng = d.rng * 1.4 + 18;
   u.hurt = Math.max(0, u.hurt - dt); u.lunge = Math.max(0, (u.lunge || 0) - dt); if (u.rush > 0) u.rush -= dt;
@@ -341,8 +345,8 @@ function stepUnit(u, dt) {
       const foe = u.foe && u.foe.hp > 0 && !peace() ? u.foe : null;
       if (foe) { if (Math.hypot(foe.x - u.x, foe.y - u.y) <= rng) return strike(u, dt, () => hitUnit(u, foe, dmgVs(u, foe))); stepTo(u, foe.x, foe.y, dt); return; }
       const go = g.ord || {};
-      if (go.fort != null && fortAlive(go.fort)) { const [fx, fy] = fortXY(go.fort); if (Math.hypot(fx - g.x, fy - g.y) < LEAD_R + 120) { if (Math.hypot(fx - u.x, fy - u.y) <= rng + 60) return strike(u, dt, () => hitFort(u, go.fort, u.atk * 1.2)); stepTo(u, fx + u.fo[0] * 0.6, fy + 30 + u.fo[1] * 0.6, dt); return; } }
-      if (go.eb && CT.eb.includes(go.eb)) { const [bx, by] = isoXY(go.eb.i, go.eb.j); if (Math.hypot(bx - g.x, by - g.y) < LEAD_R) { if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, go.eb, u.atk * 1.2 * (u.vsB || 1))); stepTo(u, bx + u.fo[0] * 0.4, by + 20 + u.fo[1] * 0.4, dt); return; } }
+      if (go.fort != null && fortAlive(go.fort)) { const [fx, fy] = fortXY(go.fort); if (Math.hypot(fx - g.x, fy - g.y) < LEAD_R + 120) { if (Math.hypot(fx - u.x, fy - u.y) <= rng + 60) return strike(u, dt, () => hitFort(u, go.fort, u.atk * leadMul(u))); stepTo(u, fx + u.fo[0] * 0.6, fy + 30 + u.fo[1] * 0.6, dt); return; } }
+      if (go.eb && CT.eb.includes(go.eb)) { const [bx, by] = isoXY(go.eb.i, go.eb.j); if (Math.hypot(bx - g.x, by - g.y) < LEAD_R) { if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitEB(u, go.eb, u.atk * leadMul(u) * (u.vsB || 1))); stepTo(u, bx + u.fo[0] * 0.4, by + 20 + u.fo[1] * 0.4, dt); return; } }
       stepTo(u, g.x + u.fo[0], g.y + u.fo[1], dt); return;
     }
   }
@@ -411,7 +415,7 @@ function towers(dt) {
     let best = null, bd = TOWER_RNG;
     for (const u of UN) { if (u.team > 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
     if (!best) continue;
-    b.cd = 1.1; best.hp -= T[b.lv - 1]; best.hurt = 0.18;
+    b.cd = 1.1; best.hp -= T[b.lv - 1] * towerMul(); best.hurt = 0.18; cSfx('arrow', x, y); if (R('pt', 4)) secondShot(x, y, best, T[b.lv - 1]);
     CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
   }
 }
@@ -523,7 +527,7 @@ function truUpdate(dt) {
     if (t.cd <= 0 && !peace()) {
       let best = null, bd = TOWER_RNG;
       for (const u of UN) { if (u.team > 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
-      if (best) { t.cd = 1.1; best.hp -= CB.thap.tower[t.lv - 1]; best.hurt = 0.18; CFX.push({ t: 'arrow', x: x - 46, y: y - 80, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 }); }
+      if (best) { t.cd = 1.1; best.hp -= CB.thap.tower[t.lv - 1] * towerMul(); best.hurt = 0.18; CFX.push({ t: 'arrow', x: x - 46, y: y - 80, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 }); }
     }
     // the post patches up its guards
     for (const u of g) if (Math.hypot(u.x - x, (u.y - y) * 1.4) < GUARD_R) u.hp = Math.min(u.max, u.hp + u.max * 0.01 * t.lv * dt);
@@ -732,7 +736,7 @@ function launchRaid() {
     UN.push(mkUnit(k, -1, ok ? x : fx, ok ? y : fy + 40, C.m, { camp: ci, raid: true }));
   }
   CT.raidOn = { lost: CT.raidOn ? CT.raidOn.lost : 0 };
-  toast(`⚠️ ${C.name} kéo ${n} quân đến đánh phá thành phố!`);
+  cSfx('horn'); toast(`⚠️ ${C.name} kéo ${n} quân đến đánh phá thành phố!`);
 }
 function warUpdate(dt) {
   CT.t += dt;
@@ -743,7 +747,7 @@ function warUpdate(dt) {
       const k = b.q.shift().k, [x, y] = isoXY(b.i, b.j), u = mkUnit(k, 1, x + rnd(-30, 30), y + 30 + rnd(0, 20));
       u.post = [u.x, u.y]; if (CT.rally) u.ord = { move: [CT.rally[0] + rnd(-40, 40), CT.rally[1] + rnd(-20, 20)] };
       UN.push(u); stat('train', 1); cSideKey = '';
-      if (k === 'tuong') { u.id = CT.gid = (CT.gid || 0) + 1; u.ord = null; const n = fillGeneral(u); toast(`Tướng quân mới đã nhận ${n} quân theo`); }
+      if (k === 'tuong') { u.id = CT.gid = (CT.gid || 0) + 1; u.ord = null; genInit(u, {}); const n = fillGeneral(u); toast(`${u.nm} nhận chức, giỏi dùng ${EU[u.sp].name}, có ${n} quân theo`); }
     }
   }
   // garrisons rebuild slowly and fortresses repair themselves
@@ -781,7 +785,7 @@ function warUpdate(dt) {
   CT.upT -= dt;
   if (CT.upT <= 0) {
     CT.upT = 60;
-    const cost = Math.round(myUnits().reduce((s, u) => s + CU[u.k].cost * UPKEEP, 0));
+    const cost = Math.round(myUnits().reduce((s, u) => s + CU[u.k].cost * upkeepRate(), 0));
     if (cost) {
       if (gold() >= cost) { addGold(-cost); CFX.push({ t: 'txt', txt: `Lương quân -${nf(cost)}`, x: isoXY(...HOME)[0], y: isoXY(...HOME)[1] - 140, life: 1.6, c: '#ff9b8f' }); }
       else { const u = myUnits()[0]; if (u) { u.hp = 0; toast('Không đủ tiền trả lương, một người lính đã bỏ đi!'); } }
@@ -793,8 +797,8 @@ function warUpdate(dt) {
     const u = UN[k]; if (u.hp > 0) continue;
     UN.splice(k, 1);
     CFX.push({ t: 'img', img: 'skull', x: u.x, y: u.y - 20, life: 0.7, s: 30, vy: -30 });
-    if (u.team < 0) { const g = killReward(u); addGold(g); stat('kill', 1); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
-    else cSideKey = '';
+    if (u.team < 0) { const g = killReward(u); addGold(g); stat('kill', 1); genXp(u); CFX.push({ t: 'txt', txt: '+' + nf(g), x: u.x, y: u.y - 44, life: 0.9, c: '#ffd54a' }); }
+    else { cSideKey = ''; if (u.k === 'tuong') genDown(u); }
   }
 }
 // ---- auto play: collect coins, repair, keep a balanced army at home
@@ -928,7 +932,7 @@ function drawUnitC(c, u) {
   if (u.k === 'tuong' && u.team > 0) {
     c.strokeStyle = '#ffd54a99'; c.lineWidth = 1.5; c.setLineDash([5, 5]); c.beginPath(); c.ellipse(u.x, u.y, LEAD_R * 0.55, LEAD_R * 0.55 / 1.4, 0, 0, 7); c.stroke(); c.setLineDash([]);
     spr('crown', u.x, u.y - s * 1.12 - bob, 24, false, c);
-    cText(c, `Tướng · ${followersOf(u).length}/${LEAD}`, u.x, u.y + 16, 12, '#ffd54a');
+    cText(c, `${u.nm} · cấp ${genLv(u)} · ${followersOf(u).length}/${leadMax(u)}`, u.x, u.y + 16, 12, '#ffd54a');
   }
   if (u.k === 'trum') { spr('crown', u.x, u.y - s * 0.98 - bob, 52, false, c); cText(c, `Trùm giặc · ${nf(Math.max(0, u.hp))}`, u.x, u.y + 22, 16, '#ffb3ab'); }
   if (u.arm && u.team > 0) spr('shield', u.x - s * 0.32, u.y - 6, 12, false, c);
@@ -978,6 +982,7 @@ function cDraw(dt) {
   for (const b of CT.b) if (b.k !== 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) list.push([y, 0, b]); }
   for (const [i, j, n] of TER.deco) if (!cAt(i, j) && !eAt(i, j)) { const [x, y] = isoXY(i, j); if (inView(x, y)) list.push([y - 2, 1, [x, y, n]]); }
   for (const car of cars) if (inView(car.x, car.y)) list.push([car.y, 2, car]);
+  for (const w of PEDS) if (inView(w.x, w.y)) list.push([w.y + 2, 6, w]);
   for (const b of CT.eb || []) { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) list.push([y, 5, b]); }
   for (const u of UN) if (inView(u.x, u.y)) list.push([u.y + 4, 3, u]);
   CAMPS.forEach((C, ci) => { const [x, y] = fortXY(ci); if (inView(x, y, 260)) list.push([y + 10, 4, ci]); });
@@ -986,6 +991,7 @@ function cDraw(dt) {
     if (t === 1) { const [x, y, n] = o; shadow(x, y + 4, 18, 6, 0.2, c); spr(n, x, y - 16, n === 'rock' ? 34 : 50, false, c); continue; }
     if (t === 2) { spr(o.img, o.x, o.y - 10, 30, o.dx < 0, c); continue; }
     if (t === 3) { drawUnitC(c, o); continue; }
+    if (t === 6) { shadow(o.x, o.y, 7, 2.5, 0.25, c); spr(o.img, o.x, o.y - 12 - Math.abs(Math.sin(cT * 7 + o.s)) * 2, 27, o.dx > 0, c); continue; }
     if (t === 5) { drawEB(c, o); continue; }
     if (t === 4) {
       const ci = o, C = CAMPS[ci], st = CT.camps[ci], [x, y] = fortXY(ci);
@@ -1030,7 +1036,7 @@ function cDraw(dt) {
     if (d.cat === 'qs') cText(c, d.name + (o.auto ? ' 🤖' : ''), x, y + 16, 12, o.auto ? '#b9f5a0' : '#fff6df');
     if (o.lv > 1) cText(c, '★'.repeat(o.lv), x, y + (d.cat === 'qs' ? 30 : 18), 12, '#ffd54a');
     const hpm = bHpMax(o); if (hpm && (o.hp ?? hpm) < hpm) cBar(c, x - 30, y - s * 0.95, 60, (o.hp ?? hpm) / hpm, '#4fb2ff');
-    if (o.q && o.q.length) { cBar(c, x - 30, y - 100, 60, 1 - o.q[0].t / (CU[o.q[0].k].train * (1 - 0.15 * (o.lv - 1))), '#ffd54a'); cText(c, '' + o.q.length, x + 40, y - 98, 12, '#fff6df'); }
+    if (o.q && o.q.length) { cBar(c, x - 30, y - 100, 60, 1 - o.q[0].t / trainT(o, o.q[0].k), '#ffd54a'); cText(c, '' + o.q.length, x + 40, y - 98, 12, '#fff6df'); }
     if (d.on === 'land' && d.inc && o.k !== 'toathi' && !nearRoad(o)) spr('construction', x + 30, y - 10, 22, false, c);
     const v = bInc(o);
     if (v && o.c >= Math.max(5, v * 8)) {
@@ -1040,6 +1046,7 @@ function cDraw(dt) {
       spr('coin', x, by - 1, 24, false, c);
     }
   }
+  drawShip(c, inView); drawSky(c, vw, vh, inView);
   c.globalAlpha = 0.5; for (let n = 0; n < 6; n++) { const x = ((cT * 12 + n * 640) % (CW + 300)) - 150, y = 80 + n * 300; if (inView(x, y, 200)) spr('cloud', x, y, 140, false, c); } c.globalAlpha = 1;
   for (let k = CFX.length - 1; k >= 0; k--) {
     const f = CFX[k]; f.life -= dt; if (f.t === 'txt') f.y -= 30 * dt; if (f.vy) f.y += f.vy * dt;
@@ -1059,8 +1066,9 @@ function cDraw(dt) {
     c.fillStyle = '#ffd54a22'; c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
     c.strokeStyle = '#ffd54a'; c.lineWidth = 2 / CSC; c.setLineDash([8 / CSC, 5 / CSC]); c.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); c.setLineDash([]);
   }
-  // minimap
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawRain(c, cw, ch, dt);
+  // minimap
   const [mx0, my0] = miniPos(cw, ch), mk = miniK(cw), mx = 0, my = 0;
   c.save(); c.translate(mx0, my0); c.scale(mk, mk);
   c.fillStyle = '#12324acc'; rr(-9, -9, MW + 18, MH + 18, 16, c); c.fill(); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2.5; c.stroke();
@@ -1090,7 +1098,7 @@ function cityUpdate(dt) {
   cT += dt;
   cityAccrue(dt); CT.ts = Date.now();
   stepCars(dt);
-  warUpdate(dt);
+  warUpdate(dt); lifeUpdate(dt);
   if (AUTO.on) cityAuto(dt);
   cSaveT -= dt; if (cSaveT <= 0) { cSaveT = 5; saveCity(); saveGold(); }
 }
@@ -1169,7 +1177,7 @@ function cityClick(wx, wy) {
   const fort = CAMPS.findIndex((C, ci) => { if (!fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 100 && wy > y - 180 && wy < y + 40; });
   if (hitU && hitU.team > 0 && hitU.k === 'tuong' && sel.some(u => u.k !== 'tuong' && u.lead !== hitU.id)) {
     const n = joinGeneral(hitU, sel.filter(u => u.k !== 'tuong'));
-    toast(n ? `${n} quân theo tướng (${followersOf(hitU).length}/${LEAD})` : `Tướng đã đủ ${LEAD} quân`); for (const u of UN) u.sel = false; return;
+    toast(n ? `${n} quân theo tướng (${followersOf(hitU).length}/${leadMax(hitU)})` : `${hitU.nm} đã đủ ${leadMax(hitU)} quân`); for (const u of UN) u.sel = false; return;
   }
   if (hitU && hitU.team > 0) { hitU.sel = !hitU.sel; return; }
   const taken = CAMPS.findIndex((C, ci) => { if (fortAlive(ci)) return false; const [x, y] = fortXY(ci); return Math.abs(wx - x) < 55 && wy > y - 95 && wy < y + 20; });
@@ -1191,15 +1199,16 @@ function cityClick(wx, wy) {
   if (fort >= 0) { openFort(fort); return; }
   if (hitU) { toast(`${EU[hitU.k].name} giặc. Chọn quân rồi bấm vào nó để đánh.`); return; }
   { const eb = eAt(...tileOf(wx, wy)); if (eb) { toast(`${CB[eb.k].name} của ${CAMPS[eb.ci].name} (${nf(Math.max(0, eb.hp))} máu). Chọn quân rồi bấm vào để phá, có thưởng xu.`); openFort(eb.ci); return; } }
+  if (!cSel && cMode === 'build' && shipHit(wx, wy)) { openPort(); return; }
   const [i, j] = tileOf(wx, wy); if (!ter(i, j)) return;
   const b = cAt(i, j);
   if (cMode === 'rally') { CT.rally = [wx, wy]; cMode = 'build'; cSideKey = ''; toast('Lính mới luyện xong sẽ tự ra điểm tập kết này'); return; }
   if (cMode === 'del') {
     if (!b || b.k === 'toathi') return;
-    const back = Math.round(CB[b.k].cost * 0.5); collectB(b, true);
+    const back = Math.round(bCost(b.k) * 0.5); collectB(b, true);
     CT.b.splice(CT.b.indexOf(b), 1); addGold(back); saveCity(); saveGold(); toast(`Đã phá dỡ ${CB[b.k].name}, hoàn ${nf(back)} xu`); cSideKey = ''; return;
   }
-  if (cSel === 'cong' && b && (b.k === 'duong' || b.k === 'tuongda') && gold() >= CB.cong.cost) { CT.b.splice(CT.b.indexOf(b), 1); addGold(b.k === 'tuongda' ? CB.tuongda.cost : 0); }
+  if (cSel === 'cong' && b && (b.k === 'duong' || b.k === 'tuongda') && gold() >= bCost('cong')) { CT.b.splice(CT.b.indexOf(b), 1); addGold(b.k === 'tuongda' ? bCost('tuongda') : 0); }
   else if (cSel && b && b.k !== 'toathi') { toast('Ô này đã có công trình, hãy chọn ô sáng khác'); return; }
   if (b && cAt(i, j)) { if (b.ruin) { openCB(b); return; } if (collectB(b)) { saveGold(); return; } if (b.k !== 'duong') openCB(b); return; }
   if (!owned(i, j)) { toast(`Vùng đất này do ${CAMPS[ZONE[i][j]].name} chiếm giữ. Đánh chiếm thành đó mới xây được ở đây.`); return; }
@@ -1207,22 +1216,23 @@ function cityClick(wx, wy) {
   const d = CB[cSel];
   if (d.req && cPop() < d.req) { toast(`${d.name} cần thành phố có ${d.req} dân`); return; }
   if (!fits(cSel, i, j)) { toast(d.on === 'sea' ? `${d.name} phải xây trên biển` : d.on === 'sand' ? `${d.name} phải xây trên bãi cát` : `Chỗ này không xây ${d.name} được`); return; }
-  if (gold() < d.cost) { toast(`Cần ${nf(d.cost)} xu`); return; }
-  addGold(-d.cost); CT.b.push({ k: cSel, i, j, lv: 1, c: 0 }); stat('build', 1); saveCity(); saveGold(); cSideKey = '';
+  if (gold() < bCost(cSel)) { toast(`Cần ${nf(bCost(cSel))} xu`); return; }
+  addGold(-bCost(cSel)); CT.b.push({ k: cSel, i, j, lv: 1, c: 0 }); stat('build', 1); saveCity(); saveGold(); cSideKey = '';
   const [x, y] = isoXY(i, j); CFX.push({ t: 'img', img: 'sparkles', x, y: y - 30, life: 0.9, s: 80 }); sfx(cSel === 'duong' ? 'pop' : 'up');
 }
 let cInfo = null;
-const upCost = b => Math.round((CB[b.k].cost || 50000) * CLV.cost[b.lv - 1]);
+const upCost = b => Math.round((bCost(b.k) || 50000) * CLV.cost[b.lv - 1]);
 $('cbRows').addEventListener('click', e => {
   if (!cInfo) return;
   if (cInfo.tru != null) { truClick(e, cInfo.tru); return; }
   if (cInfo.fort != null) { fortClick(e, cInfo.fort); return; }
   if (cInfo.food) { foodClick(e); return; }
+  if (cInfo.port) { portClick(e); return; }
   const b = cInfo;
   if (e.target.closest('#cbFix')) { repairB(b); openCB(b); return; }
   if (e.target.closest('#cbAuto')) { b.auto = !b.auto; saveCity(); toast(b.auto ? `${CB[b.k].name}: bật tự động xuất quân` : `${CB[b.k].name}: tắt tự động xuất quân`); openCB(b); return; }
   if (e.target.closest('#cbWalls')) { upgradeWalls(b.lv); openCB(b); return; }
-  if (foodClick(e, true)) { openCB(b); return; }
+  if (foodClick(e, true) || portClick(e, true) || resClick(e)) { openCB(b); return; }
   const r = e.target.closest('[data-rec]'); if (r) { recruit(b, r.dataset.rec); openCB(b); return; }
   const fl = e.target.closest('[data-fill]'); if (fl) { const g = generals().find(x => x.id === +fl.dataset.fill); if (g) { const n = fillGeneral(g); toast(n ? `Thêm ${n} quân theo tướng` : 'Không còn quân rảnh (quân đang giữ thành hoặc đang có lệnh không bị lấy)'); } openCB(b); return; }
   if (!e.target.closest('#cbUp')) return;

@@ -161,7 +161,7 @@ function updateDriver(dt) {
     if (S.truck.away) { d.job = null; return; }
     if (walk(d, TRUCK.x + 40, TRUCK.y + 60, 120, dt) < 6) {
       S.truck.load = {};
-      for (const k of Object.keys(ITEMS).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell)) loadItem(k, 999);
+      for (const k of Object.keys(ITEMS).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell)) loadItem(k, Math.max(0, (S.wh[k] || 0) - shipKeep(k)));
       if (loadSize()) {
         S.truck.value = loadValue(); S.truck.load = {}; S.truck.away = S.truck.total = TRUCK_TIME();
         S.fx.push({ t: 'img', img: 'dashing-away', x: TRUCK.x + TRUCK.w - 20, y: TRUCK.y + 66, life: 0.8, s: 50 });

@@ -102,7 +102,8 @@
       </div>
       <div class="c-sys">
         <button class="c-round autoBtn" data-short="1" title="Tự động chơi" aria-label="Tự động chơi" aria-pressed="false">🤖</button>
-        <button class="c-round" id="cHow" title="Cách chơi" aria-label="Cách chơi">?</button>
+        <button class="c-round" id="cSpeed" title="Tốc độ game (X)" aria-label="Đổi tốc độ game">x1</button>
+        <button class="c-round" id="cHow" title="Cách chơi và cài đặt" aria-label="Cách chơi và cài đặt">?</button>
         <button class="c-round" id="cMenuBtn" title="Về menu" aria-label="Về menu">✕</button>
       </div>
     </div>
@@ -112,6 +113,7 @@
       <span class="c-alert" id="cReb" hidden></span>
     </div>
     <button class="c-goal" id="cGoal" hidden></button>
+    <div class="c-news" id="cNews"></div>
     <div class="c-skills" id="cSkills" hidden></div>
     <div class="c-zoom">
       <button class="c-round" id="cHomeBtn" title="Về nhà" aria-label="Về nhà">⌂</button>
@@ -163,7 +165,13 @@
     <div><img src="img/crown.png" alt=""><span><b>Kỹ năng tướng</b>Có tướng thì dùng được Xung phong, Mưa tên và Hồi máu (phím 1, 2, 3).</span></div>
     <div><i aria-hidden="true">🕊</i><span><b>Hòa bình</b>Muốn yên ổn xây dựng thì bật Hòa bình trong mục Quân đội.</span></div>
   </div>
-  <p class="c-tip">Kéo để di chuyển, cuộn để phóng to. Phím A chọn toàn quân, giữ Ctrl rồi kéo để khoanh chọn, Esc để thôi.</p>
+  <h3>Cài đặt</h3>
+  <div class="c-set" id="cSet">
+    <button class="c-switch" data-set="music" role="switch"><span><b>Nhạc</b></span><i></i></button>
+    <button class="c-switch" data-set="sfx" role="switch"><span><b>Âm thanh</b></span><i></i></button>
+    <button class="c-switch" data-set="sky" role="switch"><span><b>Ngày đêm và mưa</b></span><i></i></button>
+  </div>
+  <p class="c-tip">Kéo để di chuyển, cuộn để phóng to. Phím A chọn toàn quân, giữ Ctrl rồi kéo để khoanh chọn, Esc để thôi, X đổi tốc độ.</p>
   <button class="btn g c-wide" data-close="mCityHow">Bắt đầu chơi</button>
 </div></div>
 
@@ -179,7 +187,7 @@
   <div class="acts"><button class="btn g" data-close="mEStage">Đóng</button></div>
 </div></div>
 
-<div class="modal" id="mEMsg"><div class="card">
+<div class="modal c-modal" id="mEMsg"><div class="card">
   <h2 id="emTitle"></h2>
   <p id="emText"></p>
   <div class="acts" id="emActs"></div>
@@ -317,6 +325,7 @@
 <script src="js/empire.js"></script>
 <script src="js/city.js"></script>
 <script src="js/citywar.js"></script>
+<script src="js/citylife.js"></script>
 <script src="js/cityui.js"></script>
 <script src="js/screens.js"></script>
 </body>

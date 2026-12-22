@@ -34,7 +34,7 @@ function autoTruck() {
   const full = used >= CAP() * 0.85;
   const need = neededInputs();
   S.truck.load = {};
-  for (const k of Object.keys(ITEMS).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell)) if (full || !need.has(k)) loadItem(k, 999);
+  for (const k of Object.keys(ITEMS).sort((a, b) => ITEMS[b].sell - ITEMS[a].sell)) if (full || !need.has(k)) loadItem(k, Math.max(0, (S.wh[k] || 0) - shipKeep(k)));
   const sz = loadSize();
   // wait for a decent load unless the warehouse is nearly full
   if (!sz || (!full && sz < Math.min(TRUCK_CAP() * 0.5, 8) && AUTO.truckWait < 25)) { unloadTruck(); return; }
