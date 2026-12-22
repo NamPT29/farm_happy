@@ -64,3 +64,6 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Ngày đêm (7 phút một vòng) và mưa chỉ để đẹp, tắt được trong nút "?".
 - Nút ↻ (hoặc trong nút "?"): chơi lại Map 4 từ đầu, giữ nguyên xu, nông trại và kỷ lục; phải gõ lại mã 6 ký tự để tránh bấm nhầm.
 - Quân đứng không trong bán kính 12 ô quanh thành giặc sẽ tự đánh thành đó sau 2 giây (chọn quân thì thấy vòng đỏ). Trừ quân trên đất nhà, quân giữ thành và quân Nhà thủ. Hòa bình thì không đánh.
+- Độ trâu: mọi công trình của ta có máu gấp 10 lần số gốc trong bảng `CB`, tháp canh và trụ cấp 3 gấp 20 lần và bắn mạnh gấp đôi. Nhà của giặc giữ nguyên.
+- Trụ giữ thành có thanh máu: giặc phải phá trụ rồi mới chiếm lại được thành.
+- Thành quanh Nhà thủ: bấm Nhà thủ để xây vòng tường bán kính 5 ô. Còn từ nửa số ô trở lên thì quân, nhà bên trong và chính bức tường giảm thêm 50% sát thương (quân tổng cộng giảm 60%).

@@ -192,3 +192,4 @@ button.c-pill{font:inherit;text-align:left;cursor:pointer}.c-pill.low small{colo
 @media (max-height:520px){.c-act{height:62px}.c-act img{width:40px;height:40px}.c-dock{padding-bottom:9px}.c-card>img{width:44px;height:44px}.c-cards{padding:8px 14px}.c-drawer{max-height:76vh;overflow:auto}.c-zoom{top:44%}}
 @media (min-width:761px) and (max-width:1300px){body:has(#city:not([hidden])) #toast{top:186px}.c-goal{top:126px}.c-news{top:228px}}
 @media (max-width:760px){body:has(#city:not([hidden])):has(.modal.on) #toast{top:6px}}
+@media (max-width:760px){.c-alert.fire{white-space:normal;line-height:1.15;font-size:15px;text-align:left}}

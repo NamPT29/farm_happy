@@ -31,7 +31,7 @@ function fortShots(dt) {
     if (!near.length) return;
     fortCd[ci] = 1.4; near.sort((a, b) => a[0] - b[0]);
     near.slice(0, tw).forEach(([, u], q) => {
-      u.hp -= 20 * C.m * (u.arm ? 1 - DEF_ARMOR : 1); u.hurt = 0.18;
+      u.hp -= 20 * C.m * armMul(u); u.hurt = 0.18;
       CFX.push({ t: 'arrow', x: x + (q % 2 ? 78 : -78), y: y - 90, tx: u.x, ty: u.y - 20, life: 0.35, dur: 0.35 });
     });
   });
@@ -144,14 +144,17 @@ function buildLine(d) {
   toast(n < list.length ? `Chỉ đủ xu xây ${n}/${list.length} ô` : `Đã xây ${n} ô ${CB[cSel].name}`);
 }
 // one tap: a closed ring two tiles out from the home town, with four gates
-function ringPlan() {
-  const seeds = CT.b.filter(b => ZONE[b.i][b.j] === -1 && !isWall(b) && b.k !== 'cay' && CB[b.k].on !== 'sea'), ok = (i, j) => { const t = ter(i, j); return t && t !== 'sea'; };
-  const inn = new Set();
-  for (const b of seeds) for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (ok(b.i + a, b.j + c) && owned(b.i + a, b.j + c)) inn.add((b.i + a) * CN + b.j + c);
-  const ring = [];
-  for (const q of inn) { const i = Math.floor(q / CN), j = q % CN; if (DIRS8.some(([a, c]) => ok(i + a, j + c) && !inn.has((i + a) * CN + j + c))) ring.push([i, j]); }
-  if (!ring.length) return { walls: [], gates: [], cost: 0 };
-  const ci = seeds.reduce((s, b) => s + b.i, 0) / seeds.length, cj = seeds.reduce((s, b) => s + b.j, 0) / seeds.length;
+// closed line of wall around a set of tiles. Where a house stands on the line, the line goes around it.
+function ringAround(inn, ok, ci, cj) {
+  let ring = [];
+  for (let n = 0; n < 6; n++) {
+    ring = [];
+    for (const q of inn) { const i = Math.floor(q / CN), j = q % CN; if (DIRS8.some(([a, c]) => ok(i + a, j + c) && !inn.has((i + a) * CN + j + c))) ring.push([i, j]); }
+    const bad = ring.filter(([i, j]) => { const b = cAt(i, j); return b && !isWall(b) && b.k !== 'duong' && b.k !== 'cay'; }), size = inn.size;
+    for (const [i, j] of bad) for (const [a, c] of DIRS8) if (ok(i + a, j + c) && owned(i + a, j + c)) inn.add((i + a) * CN + j + c);
+    if (inn.size === size) break;
+  }
+  if (!ring.length) return { walls: [], gates: [], cost: 0, all: [] };
   const gates = new Set();
   // gates only where the wall runs straight through, so the ring stays closed
   const has = new Set(ring.map(([i, j]) => i * CN + j)), str = ([i, j]) => (has.has((i - 1) * CN + j) && has.has((i + 1) * CN + j)) || (has.has(i * CN + j - 1) && has.has(i * CN + j + 1));
@@ -162,7 +165,50 @@ function ringPlan() {
   const free = ring.filter(([i, j]) => { const b = cAt(i, j); return !b || b.k === 'duong' || b.k === 'cay'; });
   const isG = ([i, j]) => { const b = cAt(i, j); return gates.has(i * CN + j) || (b && b.k === 'duong'); };
   const g = free.filter(isG), w = free.filter(t => !isG(t));
-  return { walls: w, gates: g, cost: w.length * bCost('tuongda') + g.length * bCost('cong') };
+  return { walls: w, gates: g, cost: w.length * bCost('tuongda') + g.length * bCost('cong'), all: ring.map(([i, j]) => i * CN + j) };
+}
+const dryLand = (i, j) => { const t = ter(i, j); return t && t !== 'sea'; };
+function putRing(p) {
+  const put = (k, [i, j]) => { const old = cAt(i, j); if (old) CT.b.splice(CT.b.indexOf(old), 1); CT.b.push({ k, i, j, lv: 1, c: 0 }); };
+  for (const t of p.walls) put('tuongda', t);
+  for (const t of p.gates) put('cong', t);
+  const n = p.walls.length + p.gates.length; addGold(-p.cost); stat('build', n); wallScan(); saveCity(); saveGold(); cSideKey = ''; sfx('up'); return n;
+}
+
+// ---- the fort of a Nhà thủ: a wall five tiles out. While at least half of it stands, soldiers and
+// buildings inside (and the wall itself) take 50% less damage, on top of what the Nhà thủ already gives.
+const RING_R = 5, RING_ARMOR = 0.5;
+const armMul = u => 1 - (u.arm === true ? DEF_ARMOR : u.arm || 0);
+const inRing = (b, i, j) => Math.hypot(i - b.i, j - b.j) <= RING_R + 0.6;
+const defPlan = b => {
+  const inn = new Set();
+  for (let a = -RING_R; a <= RING_R; a++) for (let c = -RING_R; c <= RING_R; c++) if (Math.hypot(a, c) <= RING_R + 0.3 && dryLand(b.i + a, b.j + c) && owned(b.i + a, b.j + c)) inn.add((b.i + a) * CN + b.j + c);
+  return ringAround(inn, dryLand, b.i, b.j);
+};
+function ringScan(defs) {
+  const up = new Set(CT.b.filter(b => isWall(b) && !b.ruin).map(b => b.i * CN + b.j));
+  for (const b of defs) { b.left5 = b.rg ? b.rg.filter(q => up.has(q)).length : 0; b.on5 = !!b.rg && b.rg.length > 0 && b.left5 >= b.rg.length / 2; }
+  const on = defs.filter(b => b.on5), line = new Set(on.flatMap(b => b.rg));
+  for (const o of CT.b) { const s = on.length > 0 && ((isWall(o) && line.has(o.i * CN + o.j)) || on.some(b => inRing(b, o.i, o.j))); if (s) o.sh = 1; else if (o.sh) delete o.sh; }
+}
+function buildDefRing(b) {
+  const p = defPlan(b);
+  if (gold() < p.cost) { toast(`Cần ${nf(p.cost)} xu`); return; }
+  if (!p.all.length) { toast('Không có chỗ xây thành ở đây'); return; }
+  b.rg = p.all; const n = putRing(p); CT.defT = 0; defUpdate(0.01);
+  toast(n ? `Đã xây ${n} ô thành quanh Nhà thủ` : 'Thành quanh Nhà thủ đã khép kín');
+}
+function defRingHtml(b) {
+  const p = defPlan(b), n = p.walls.length + p.gates.length;
+  const state = b.on5 ? `<p class="c-note good">Thành đang có hiệu lực: quân và nhà bên trong giảm thêm ${RING_ARMOR * 100}% sát thương (còn ${b.left5}/${b.rg.length} ô)</p>` : b.rg ? `<p class="c-note bad">Thành vỡ quá nửa (còn ${b.left5}/${b.rg.length} ô), không còn giảm sát thương</p>` : '';
+  return `<h3>Thành quanh Nhà thủ <small>bán kính ${RING_R} ô</small></h3>${state}` + (n || !b.rg ? `<p class="c-note">${b.rg ? `Vá ${n} ô còn thiếu.` : `${p.walls.length} ô tường, ${p.gates.length} cổng. Gặp nhà thì tường tự vòng ra ngoài.`} ${b.on5 ? '' : `Quân và nhà bên trong sẽ giảm thêm ${RING_ARMOR * 100}% sát thương.`}</p><button class="btn b c-wide" id="cbRing" ${gold() < p.cost ? 'disabled' : ''}>${b.rg ? 'Vá thành' : 'Xây thành'} ${ic('coin')} ${nf(p.cost)}</button>` : '');
+}
+function ringPlan() {
+  const seeds = CT.b.filter(b => ZONE[b.i][b.j] === -1 && !isWall(b) && b.k !== 'cay' && CB[b.k].on !== 'sea'), ok = (i, j) => { const t = ter(i, j); return t && t !== 'sea'; };
+  const inn = new Set();
+  for (const b of seeds) for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (ok(b.i + a, b.j + c) && owned(b.i + a, b.j + c)) inn.add((b.i + a) * CN + b.j + c);
+  if (!seeds.length) return { walls: [], gates: [], cost: 0, all: [] };
+  return ringAround(inn, ok, seeds.reduce((s, b) => s + b.i, 0) / seeds.length, seeds.reduce((s, b) => s + b.j, 0) / seeds.length);
 }
 function askRing() {
   const p = ringPlan(), n = p.walls.length + p.gates.length;
@@ -170,10 +216,7 @@ function askRing() {
   eMsg('Xây vòng thành', `Bao quanh thành phố bằng ${p.walls.length} ô tường và ${p.gates.length} cổng, hết ${nf(p.cost)} xu (bạn có ${nf(gold())} xu). Quân ta đi qua cổng, giặc phải phá tường hoặc cổng mới vào được.`,
     [['Để sau', 's', () => {}], ['Xây ngay', 'g', () => {
       if (gold() < p.cost) { toast(`Cần ${nf(p.cost)} xu`); return; }
-      const put = (k, [i, j]) => { const old = cAt(i, j); if (old) CT.b.splice(CT.b.indexOf(old), 1); CT.b.push({ k, i, j, lv: 1, c: 0 }); };
-      for (const t of p.walls) put('tuongda', t);
-      for (const t of p.gates) put('cong', t);
-      addGold(-p.cost); stat('build', n); wallScan(); saveCity(); saveGold(); cSideKey = ''; sfx('up'); toast(`Đã xây vòng thành ${n} ô`);
+      toast(`Đã xây vòng thành ${putRing(p)} ô`);
     }]]);
 }
 const wallsAt = lv => CT.b.filter(b => isWall(b) && b.lv === lv);

@@ -31,7 +31,7 @@ function buildCard(k, pop) {
   if (k === 'tuongda') t.push('<span class="t">Chặn đường giặc</span><span class="t">Kéo để xây dãy</span>');
   if (k === 'cong') t.push('<span class="t">Quân ta đi qua được</span>');
   if (k === 'kholuong') t.push('<span class="t">Chứa thêm 2.000 lương</span>');
-  if (k === 'nhathu') t.push('<span class="t">Gọi quân chặn giặc</span>');
+  if (k === 'nhathu') t.push('<span class="t">Gọi quân chặn giặc</span><span class="t">Xây được thành bao quanh</span>');
   if (k === 'ren') t.push('<span class="t">Quân +20% sức đánh</span>');
   if (k === 'duong') t.push('<span class="t">Nhà sát đường thu đủ tiền</span>');
   if (d.on === 'sand') t.push('<span class="t sand">Trên bãi cát</span>');
@@ -188,9 +188,9 @@ function openCB(b) {
     if (d.inc) st.push([nf(bInc(b) * 60), 'xu mỗi phút']);
     if (d.pop) st.push([nf(d.pop * b.lv), 'dân']);
     if (d.joy) st.push(['+' + d.joy * b.lv, 'hạnh phúc']);
-    if (d.tower) st.push([d.tower[b.lv - 1], 'sát thương']);
+    if (d.tower) st.push([nf(d.tower[b.lv - 1] * towerMul()), 'sát thương']);
     if (b.k === 'ren') st.push([`+${b.lv * 20}%`, 'sức đánh toàn quân']);
-    if (b.k === 'nhathu') st.push([DEF_R + ' ô', 'vùng gọi quân'], [`−${DEF_ARMOR * 100}%`, 'sát thương nhận vào']);
+    if (b.k === 'nhathu') st.push([DEF_R + ' ô', 'vùng gọi quân'], [`−${Math.round((DEF_ARMOR + (b.on5 ? RING_ARMOR : 0)) * 100)}%`, b.on5 ? 'sát thương trong thành' : 'sát thương nhận vào']);
     if (b.k === 'kholuong') st.push([nf(2000 * b.lv), 'sức chứa thêm']);
     if (b.k === 'tuongda') st.push(['Chặn giặc', 'tự lành khi yên ổn']);
     if (b.k === 'cong') st.push(['Cho quân ta qua', 'giặc phải phá mới vào được']);
@@ -203,6 +203,7 @@ function openCB(b) {
       html += `<button class="c-switch" id="cbAuto" role="switch" aria-checked="${!!b.auto}"><span><b>Tự động xuất quân</b><small>Luyện lính liên tục, luôn giữ lại ${nf(AUTO_RESERVE)} xu</small></span><i></i></button>`;
       if (b.k === 'tuong') html += `<h3>Tướng <small>${generals().length}/${genCap()}</small></h3>` + (genRows() || '<p class="c-note">Chưa có tướng. Tuyển tướng ở trên.</p>');
     }
+    if (b.k === 'nhathu') html += defRingHtml(b);
     if (b.k === 'kholuong') html += foodHtml();
     if (b.k === 'hocvien') html += resHtml(b);
     if (b.k === 'cang') html += shipHtml();

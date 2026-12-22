@@ -37,7 +37,7 @@ const CB = {
   voi:      { name: 'Trại voi',       img: 'elephant',           cost: 18000, on: 'land', cat: 'qs',  hp: 1800, trains: ['voi'], req: 120 },
   tky:      { name: 'Trại thiết kỵ',  img: 'horse-racing',       cost: 150000, on: 'land', cat: 'qs',  hp: 2400, trains: ['tky'], req: 150 },
   tuong:    { name: 'Phủ tướng quân', img: 'crown',              cost: 80000,  on: 'land', cat: 'qs',  hp: 2600, trains: ['tuong'], req: 100 },
-  thap:     { name: 'Tháp canh',      img: 'shield',             cost: 2500,  on: 'land', cat: 'qs',  hp: 2000, tower: [30, 55, 90], req: 4 },
+  thap:     { name: 'Tháp canh',      img: 'shield',             cost: 2500,  on: 'land', cat: 'qs',  hp: 2000, tower: [30, 55, 180], req: 4 },
   nhathu:   { name: 'Nhà thủ',        img: 'military-helmet',    cost: 8000,  on: 'land', cat: 'qs',  hp: 2200, req: 10 },
   tuongda:  { name: 'Tường thành',    img: 'tuong-da',           cost: 500,    on: 'ground', cat: 'pt', hp: 1600 },
   cong:     { name: 'Cổng thành',     img: 'cong-thanh',         cost: 2000,   on: 'ground', cat: 'pt', hp: 3000 },
@@ -47,7 +47,9 @@ const CB = {
 const CCAT = [['qs', 'Quân sự'], ['ha', 'Hạ tầng'], ['o', 'Nhà ở'], ['tm', 'Dịch vụ'], ['vc', 'Vui chơi'], ['bien', 'Trên biển']];
 const CLV = { mul: [1, 1.8, 3], cost: [1.5, 3] }; // level income multiplier, upgrade cost x base price
 const CAP_SEC = 120; // a building holds at most this many seconds of income
-const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * (1 + 0.5 * (b.lv - 1)) * resHp(b));
+// your buildings are ten times as tough as the base numbers above, a level 3 tower twenty times (enemy houses use the plain numbers)
+const hpX = (k, lv) => k === 'thap' && lv === 3 ? 20 : 10;
+const bHpMax = b => Math.round((CB[b.k].hp ?? 400) * hpX(b.k, b.lv) * (1 + 0.5 * (b.lv - 1)) * resHp(b));
 const bCost = k => Math.round(CB[k].cost * (R('kt', 3) ? 0.9 : 1));
 // troops are expensive here; upkeep is charged every minute
 const CU = {
@@ -118,6 +120,7 @@ function normCity(c) {
   c.stat = c.stat || {}; c.main = c.main || 0; c.side = c.side || [];
   c.food = c.food ?? 150; c.sk = c.sk || {}; c.end = c.end || { wave: 1, best: 0 };
   c.res = c.res || { kt: 0, qs: 0, pt: 0, main: null, now: null }; c.buf = c.buf || {}; c.hurt = c.hurt || []; c.wx = c.wx || { rain: 0, next: 150 };
+  if (!c.v5) { c.v5 = 1; for (const b of c.b) if (b.hp != null) b.hp *= hpX(b.k, b.lv); } // buildings became ten times tougher
   if (!c.v3) { c.v3 = 1; if (c.main > 13) c.main += 3; } // three quests were added in the middle of the main line
   return c;
 }
@@ -229,7 +232,7 @@ function autoRecruit() {
 // ---- combat
 function hitUnit(u, tgt, dmg) {
   dmg *= power(u) * guardedMul(tgt); battleHit(u, tgt.x, tgt.y);
-  if (tgt.arm && tgt.team > 0) dmg *= 1 - DEF_ARMOR;
+  if (tgt.team > 0) dmg *= armMul(tgt);
   tgt.hp -= dmg; tgt.hurt = 0.18;
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: tgt.x, ty: tgt.y - 20, life: 0.3, dur: 0.3 });
   else if (Math.random() < 0.5) CFX.push({ t: 'img', img: 'collision', x: (u.x + tgt.x) / 2, y: tgt.y - 22, life: 0.2, s: 26 });
@@ -258,6 +261,7 @@ function loseBuilding(b) {
 }
 function hitBuilding(u, b, dmg) {
   if (b.ruin) return;
+  if (b.sh) dmg *= 1 - RING_ARMOR;
   b.hp = (b.hp ?? bHpMax(b)) - dmg;
   const [x, y] = isoXY(b.i, b.j);
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 40, life: 0.3, dur: 0.3 });
@@ -404,6 +408,8 @@ function stepUnit(u, dt) {
     if ((u.bT = (u.bT || 0) - dt) <= 0 || (u.bt && u.bt.ruin)) { u.bT = 1; u.bt = nearestBuilding(u, u.rebel); }
     const b = u.bt;
     if (b && !b.ruin) { const [bx, by] = isoXY(b.i, b.j); if (Math.hypot(bx - u.x, by - u.y) <= rng + 30) return strike(u, dt, () => hitBuilding(u, b, u.atk * (u.vsB || 1))); stepTo(u, bx, by, dt); return; }
+    // then the guard post, which has to fall before they can take the fortress
+    if (!fortAlive(u.rebel) && CT.camps[u.rebel].tru) { const [fx, fy] = fortXY(u.rebel); if (Math.hypot(fx - 46 - u.x, fy - u.y) <= rng + 30) return strike(u, dt, () => hitTru(u, u.rebel, u.atk * (u.vsB || 1))); stepTo(u, fx - 46 + (u.seed - 3) * 8, fy + 14, dt); return; }
   }
   stepTo(u, ...u.post, dt);
 }
@@ -466,7 +472,7 @@ function enemyTowers(dt) {
     let best = null, bd = TOWER_RNG;
     for (const u of UN) { if (u.team < 0) continue; const d = Math.hypot(u.x - x, (u.y - y) * 1.4); if (d < bd) { bd = d; best = u; } }
     if (!best) continue;
-    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m * (best.arm ? 1 - DEF_ARMOR : 1); best.hurt = 0.18;
+    b.cd = 1.3; best.hp -= 22 * CAMPS[b.ci].m * armMul(best); best.hurt = 0.18;
     CFX.push({ t: 'arrow', x, y: y - 100, tx: best.x, ty: best.y - 20, life: 0.35, dur: 0.35 });
   }
 }
@@ -512,6 +518,17 @@ function launchRebels() {
 // ---- guard post ("trụ giữ thành") on a taken fortress: keeps a set number of your troops there
 const TRU = { cost: [5000, 15000, 40000], max: [10, 20, 30], train: [8, 6, 4] };
 const TRU_MIX = ['kiem', 'cung', 'giao', 'kiem', 'cung', 'ky'];
+// the post is as tough as a Tháp canh of the same level (so level 3 is twenty times the base)
+const truMax = t => bHpMax({ k: 'thap', lv: t.lv });
+function hitTru(u, ci, dmg) {
+  const st = CT.camps[ci], t = st.tru; if (!t) return;
+  const [x, y] = fortXY(ci); t.hp = (t.hp ?? truMax(t)) - dmg * power(u); t.hitT = cT;
+  if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x - 46, ty: y - 50, life: 0.3, dur: 0.3 });
+  cAlarm = { x, y, t: cT, name: 'Trụ ' + CAMPS[ci].name }; battleHit(u, x, y, true);
+  if (t.hp > 0) return;
+  st.tru = null; CFX.push({ t: 'img', img: 'collision', x: x - 46, y: y - 40, life: 0.8, s: 80 }); cSfx('boom', x, y); saveCity(); cSideKey = '';
+  toast(`🔥 Giặc đã phá trụ ở ${CAMPS[ci].name}!`);
+}
 const guardsOf = ci => UN.filter(u => u.team > 0 && u.hp > 0 && u.guard === ci);
 function guardSpot(ci, q) { const [x, y] = fortXY(ci), a = q * 2.4 + rnd(-0.3, 0.3), r = 70 + (q % 3) * 45; return [x + Math.cos(a) * r, y + 40 + Math.sin(a) * r * 0.55]; }
 function sendGuards(ci, list) {
@@ -522,7 +539,8 @@ function truUpdate(dt) {
   CAMPS.forEach((C, ci) => {
     const st = CT.camps[ci], t = st.tru;
     if (!t || fortAlive(ci)) return;
-    const g = guardsOf(ci), [x, y] = fortXY(ci);
+    const g = guardsOf(ci), [x, y] = fortXY(ci), tm = truMax(t);
+    if (t.hp != null && t.hp < tm && (t.hitT == null || t.hitT > cT || cT - t.hitT > 10)) t.hp = Math.min(tm, t.hp + tm * 0.01 * dt);
     // the post shoots like a watchtower
     t.cd = (t.cd || 0) - dt;
     if (t.cd <= 0 && !peace()) {
@@ -551,10 +569,10 @@ function openTru(ci) {
   const C = CAMPS[ci], st = CT.camps[ci], t = st.tru, g = guardsOf(ci).length;
   $('cbTitle').textContent = `${C.name} · Trụ giữ thành`;
   let html;
-  if (!t) html = `<div class="row"><img class="ic" src="img/shield.png" alt=""><span class="nm">Xây trụ để tự giữ thành này<br><small>Trụ tự tuyển lính ngay tại thành cho đủ số quân bạn đặt, chữa thương cho quân đứng giữ, bắn giặc như tháp canh, và có thể điều quân đang chọn tới giữ. Thành có quân giữ thì phiến quân không chiếm lại được.</small></span><button class="btn g" id="truBuild" ${gold() < TRU.cost[0] ? 'disabled' : ''}>Xây · ${nf(TRU.cost[0])}</button></div>`;
+  if (!t) html = `<div class="row"><img class="ic" src="img/shield.png" alt=""><span class="nm">Xây trụ để tự giữ thành này<br><small>Trụ tự tuyển lính ngay tại thành cho đủ số quân bạn đặt, chữa thương cho quân đứng giữ, bắn giặc như tháp canh, giặc phải phá trụ mới chiếm được thành, và có thể điều quân đang chọn tới giữ. Thành có quân giữ thì phiến quân không chiếm lại được.</small></span><button class="btn g" id="truBuild" ${gold() < TRU.cost[0] ? 'disabled' : ''}>Xây · ${nf(TRU.cost[0])}</button></div>`;
   else {
     const free = myUnits().filter(u => u.guard == null).length;
-    html = `<div class="row"><img class="ic" src="img/shield.png" alt=""><span class="nm">Trụ cấp ${t.lv} · đang giữ <b>${g}/${t.n}</b> quân<br><small>Tối đa ${TRU.max[t.lv - 1]} quân · luyện 1 lính mỗi ${TRU.train[t.lv - 1]} giây · chữa ${t.lv}% máu/giây · bắn ${CB.thap.tower[t.lv - 1]} sát thương${t.lv < 2 ? ' · cấp 2 mới có kỵ binh' : ''}</small></span>${t.lv < 3 ? `<button class="btn g" id="truUp" ${gold() < TRU.cost[t.lv] ? 'disabled' : ''}>Nâng cấp · ${nf(TRU.cost[t.lv])}</button>` : ''}</div>
+    html = `<div class="row"><img class="ic" src="img/shield.png" alt=""><span class="nm">Trụ cấp ${t.lv} · đang giữ <b>${g}/${t.n}</b> quân<br><small>Máu ${nf(Math.max(0, t.hp ?? truMax(t)))}/${nf(truMax(t))} · tối đa ${TRU.max[t.lv - 1]} quân · luyện 1 lính mỗi ${TRU.train[t.lv - 1]} giây · chữa ${t.lv}% máu/giây · bắn ${nf(CB.thap.tower[t.lv - 1] * towerMul())} sát thương${t.lv < 2 ? ' · cấp 2 mới có kỵ binh' : ''}</small></span>${t.lv < 3 ? `<button class="btn g" id="truUp" ${gold() < TRU.cost[t.lv] ? 'disabled' : ''}>Nâng cấp · ${nf(TRU.cost[t.lv])}</button>` : ''}</div>
       <div class="row"><span class="nm">Số quân cần giữ: <b>${t.n}</b><br><small>Thiếu quân thì trụ tự tuyển (trả giá lính bình thường, tính vào quân số tối đa ${armyCap()}).</small></span><button class="btn s" data-tn="-2">−2</button><button class="btn s" data-tn="2">+2</button></div>
       <div class="row"><span class="nm">Điều quân rảnh tới giữ<br><small>Có ${free} quân không giữ thành nào. Hoặc chọn quân rồi bấm vào lá cờ của thành này.</small></span><button class="btn g" id="truSend" ${free ? '' : 'disabled'}>Điều ${Math.min(free, Math.max(1, t.n - g))} quân</button></div>
       ${g ? `<div class="row"><span class="nm">Rút hết quân giữ về nhà</span><button class="btn s" id="truCall">Rút về</button></div>` : ''}`;
@@ -567,7 +585,7 @@ function truClick(e, ci) {
   const st = CT.camps[ci];
   if (fortAlive(ci)) { closeM('mCB'); return; }
   if (e.target.closest('#truBuild')) { if (gold() < TRU.cost[0]) return; addGold(-TRU.cost[0]); st.tru = { lv: 1, n: 6 }; saveGold(); saveCity(); sfx('up'); toast('Đã xây trụ giữ thành'); }
-  else if (e.target.closest('#truUp')) { const c = TRU.cost[st.tru.lv]; if (gold() < c) return; addGold(-c); st.tru.lv++; saveGold(); saveCity(); sfx('up'); }
+  else if (e.target.closest('#truUp')) { const c = TRU.cost[st.tru.lv]; if (gold() < c) return; addGold(-c); st.tru.lv++; st.tru.hp = truMax(st.tru); saveGold(); saveCity(); sfx('up'); }
   else if (e.target.closest('[data-tn]')) { st.tru.n = Math.max(0, Math.min(TRU.max[st.tru.lv - 1], st.tru.n + +e.target.closest('[data-tn]').dataset.tn)); saveCity(); }
   else if (e.target.closest('#truSend')) {
     const [x, y] = fortXY(ci), free = myUnits().filter(u => u.guard == null && !(u.ord && (u.ord.fort != null || u.ord.eb))).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
@@ -588,7 +606,8 @@ function defUpdate(dt) {
   CT.defT = (CT.defT || 0) - dt; if (CT.defT > 0) return;
   CT.defT = 0.5;
   const defs = CT.b.filter(b => b.k === 'nhathu' && !b.ruin);
-  for (const u of UN) if (u.team > 0) u.arm = defs.some(b => inDef(b, u.x, u.y));
+  ringScan(defs);
+  for (const u of UN) if (u.team > 0) u.arm = defs.some(b => inDef(b, u.x, u.y)) ? DEF_ARMOR + (defs.some(b => b.on5 && inRing(b, ...tileF(u.x, u.y))) ? RING_ARMOR : 0) : 0;
   for (const b of defs) {
     b.alarm = false;
     if (peace()) continue;
@@ -603,9 +622,9 @@ function defUpdate(dt) {
     }
   }
 }
-function defRing(c, b, col) {
+function defRing(c, b, col, R0 = DEF_R) {
   c.beginPath();
-  for (let n = 0; n <= 48; n++) { const t = n / 48 * Math.PI * 2, [x, y] = isoXY(b.i + Math.cos(t) * DEF_R, b.j + Math.sin(t) * DEF_R); n ? c.lineTo(x, y) : c.moveTo(x, y); }
+  for (let n = 0; n <= 48; n++) { const t = n / 48 * Math.PI * 2, [x, y] = isoXY(b.i + Math.cos(t) * R0, b.j + Math.sin(t) * R0); n ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([12, 8]); c.stroke(); c.setLineDash([]);
 }
 // ---- "tổng tiến quân": every free soldier marches on one enemy fortress, and keeps doing so
@@ -691,7 +710,7 @@ function rebelCapture(dt) {
     const st = CT.camps[ci];
     if (fortAlive(ci)) { st.cap = 0; return; }
     const [x, y] = fortXY(ci), near = (t) => UN.some(u => u.team === t && u.hp > 0 && Math.hypot(u.x - x, (u.y - y) * 1.4) < GUARD_R);
-    if (near(-1) && !near(1)) {
+    if (near(-1) && !near(1) && !st.tru) {
       st.cap = (st.cap || 0) + dt;
       if (st.cap >= CAPTURE_SEC) {
         st.dead = false; st.cap = 0; st.hp = Math.round(C.hp * 0.4);
@@ -963,7 +982,7 @@ function cDraw(dt) {
   for (const b of CT.b) if (b.k === 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) drawRoad(c, b); }
   if (CT.rally) spr('triangular-flag', CT.rally[0], CT.rally[1] - 20, 34, false, c);
   for (const b of CT.b) if (b.k === 'nhathu' && !b.ruin && (b.alarm || (cHover && cHover[0] === b.i && cHover[1] === b.j))) defRing(c, b, b.alarm ? '#ff5b4fbb' : '#5fe36aaa');
-  if (cHover && cMode === 'build' && cSel === 'nhathu' && !UN.some(u => u.sel)) defRing(c, { i: cHover[0], j: cHover[1] }, '#5fe36aaa');
+  if (cHover && cMode === 'build' && cSel === 'nhathu' && !UN.some(u => u.sel)) { defRing(c, { i: cHover[0], j: cHover[1] }, '#5fe36aaa'); defRing(c, { i: cHover[0], j: cHover[1] }, '#ffd54a', RING_R); }
   if (cHover && cMode === 'build' && cSel && !UN.some(u => u.sel)) {
     const [i, j] = cHover, [x, y] = isoXY(i, j), ok = fits(cSel, i, j);
     diamond(c, x, y); c.fillStyle = ok ? '#5fe36a66' : '#ff5b4f55'; c.fill(); c.strokeStyle = ok ? '#2f9e3a' : '#c8372d'; c.lineWidth = 2; c.stroke();
@@ -1005,6 +1024,7 @@ function cDraw(dt) {
           c.fillStyle = '#8f8678'; rr(px - 12, y - 78, 24, 82, 4, c); c.fill(); c.fillStyle = '#b3aa9b'; rr(px - 16, y - 88, 32, 12, 3, c); c.fill();
           c.fillStyle = '#2f6fd6'; c.beginPath(); c.moveTo(px - 10, y - 70); c.lineTo(px + 10, y - 70); c.lineTo(px + 10, y - 36); c.lineTo(px, y - 28); c.lineTo(px - 10, y - 36); c.fill();
           spr('shield', px, y - 54, 18, false, c);
+          if (st.tru.hp != null && st.tru.hp < truMax(st.tru)) cBar(c, px - 26, y - 102, 52, Math.max(0, st.tru.hp) / truMax(st.tru), '#4fb2ff');
           const g = guardsOf(ci).length; cText(c, `Trụ ${'★'.repeat(st.tru.lv)} · ${g}/${st.tru.n} quân`, x, y + 44, 13, g >= st.tru.n ? '#b9f5a0' : '#ffd54a');
         } else cText(c, 'Bấm cờ để xây trụ giữ thành', x, y + 44, 12, '#fff6df');
         if (st.cap > 0) { cBar(c, x - 60, y - 70, 120, st.cap / CAPTURE_SEC, '#ff5b4f', 10); cText(c, 'Phiến quân đang chiếm!', x, y - 84, 14, '#ffd9d4'); }
@@ -1233,6 +1253,7 @@ $('cbRows').addEventListener('click', e => {
   const b = cInfo;
   if (e.target.closest('#cbFix')) { repairB(b); openCB(b); return; }
   if (e.target.closest('#cbAuto')) { b.auto = !b.auto; saveCity(); toast(b.auto ? `${CB[b.k].name}: bật tự động xuất quân` : `${CB[b.k].name}: tắt tự động xuất quân`); openCB(b); return; }
+  if (e.target.closest('#cbRing')) { buildDefRing(b); openCB(b); return; }
   if (e.target.closest('#cbWalls')) { upgradeWalls(b.lv); openCB(b); return; }
   if (foodClick(e, true) || portClick(e, true) || resClick(e)) { openCB(b); return; }
   const r = e.target.closest('[data-rec]'); if (r) { recruit(b, r.dataset.rec); openCB(b); return; }
