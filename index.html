@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/city.css">
 </head>
 <body>
 <div id="app">
@@ -87,29 +88,46 @@
   </div>
 </section>
 
-<section id="city" class="frame" hidden>
-  <div class="bar hud">
-    <span class="pill" id="cMoney"></span>
-    <span class="pill" id="cPop"></span>
-    <span class="pill" id="cJoy"></span>
-    <span class="pill" id="cInc"></span>
-    <span id="cGar"></span>
-  </div>
-  <div class="main">
-    <div class="stage" id="cStage" style="background:#2a7fb3">
-      <canvas id="ccv" aria-label="Thành phố biển"></canvas>
-      <div class="zoom">
-        <button id="cOut" aria-label="Thu nhỏ">−</button>
-        <button id="cIn" aria-label="Phóng to">+</button>
+<section id="city" hidden>
+  <div class="stage" id="cStage"><canvas id="ccv" aria-label="Thành phố biển"></canvas></div>
+  <div class="c-ui">
+    <div class="c-top">
+      <div class="c-res">
+        <div class="c-pill coin"><img src="img/coin.png" alt="Xu"><span><b id="cMoney"></b><small id="cInc"></small></span></div>
+        <div class="c-pill"><img src="img/bust-in-silhouette.png" alt="Dân"><span><b id="cPop"></b><small>dân</small></span></div>
+        <div class="c-pill joy"><i aria-hidden="true">😊</i><span><b id="cJoy"></b><small id="cJoyP"></small></span></div>
+        <div class="c-pill"><img src="img/military-helmet.png" alt="Quân"><span><b id="cArmy"></b><small class="c-meter"><i id="cArmyBar"></i></small></span></div>
+        <div class="c-pill"><img src="img/castle.png" alt="Thành"><span><b id="cForts"></b><small>thành đã chiếm</small></span></div>
+      </div>
+      <div class="c-sys">
+        <button class="c-round autoBtn" data-short="1" title="Tự động chơi" aria-label="Tự động chơi" aria-pressed="false">🤖</button>
+        <button class="c-round" id="cHow" title="Cách chơi" aria-label="Cách chơi">?</button>
+        <button class="c-round" id="cMenuBtn" title="Về menu" aria-label="Về menu">✕</button>
       </div>
     </div>
-    <aside class="side">
-      <div class="grp" id="cSide"></div>
-      <div class="grp">
-        <button class="btn s autoBtn" aria-pressed="false">🤖 Tự động: tắt</button>
-        <button class="btn s" id="cMenuBtn">Về menu</button>
+    <div class="c-alerts">
+      <button class="c-alert fire" id="cFire" hidden></button>
+      <span class="c-alert" id="cRaid" hidden></span>
+      <span class="c-alert" id="cReb" hidden></span>
+    </div>
+    <div class="c-zoom">
+      <button class="c-round" id="cHomeBtn" title="Về nhà" aria-label="Về nhà">⌂</button>
+      <button class="c-round" id="cIn" title="Phóng to" aria-label="Phóng to">+</button>
+      <button class="c-round" id="cOut" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
+    </div>
+    <div class="c-bottom">
+      <div class="c-drawer" id="cDrawer" hidden>
+        <div class="c-dhead"><div id="cDTitle"></div><button class="c-round red" id="cDClose" aria-label="Đóng">✕</button></div>
+        <div class="c-dbody" id="cDBody"></div>
       </div>
-    </aside>
+      <div class="c-bar" id="cBar" hidden></div>
+      <nav class="c-dock" id="cDock" aria-label="Lệnh chính">
+        <button class="c-act green" data-dock="build"><img src="img/building-construction.png" alt=""><b>Xây dựng</b><kbd>B</kbd></button>
+        <button class="c-act blue" data-dock="army"><img src="img/military-helmet.png" alt=""><b>Quân đội</b><kbd>Q</kbd></button>
+        <button class="c-act red" data-dock="war"><img src="img/crossed-swords.png" alt=""><b>Đánh giặc</b><kbd>M</kbd></button>
+        <button class="c-act gold" id="cCollect"><img src="img/money-bag.png" alt=""><b>Thu tiền</b><span class="c-badge" id="cPend"></span></button>
+      </nav>
+    </div>
   </div>
 </section>
 </div>
@@ -122,10 +140,25 @@
   <div class="acts"><button class="btn g" data-close="mGar">Xong</button></div>
 </div></div>
 
-<div class="modal" id="mCB"><div class="card">
+<div class="modal c-modal" id="mCB"><div class="card">
+  <button class="c-round red c-x" data-close="mCB" aria-label="Đóng">✕</button>
   <h2 id="cbTitle"></h2>
   <div id="cbRows"></div>
-  <div class="acts"><button class="btn g" data-close="mCB">Xong</button></div>
+</div></div>
+
+<div class="modal c-modal" id="mCityHow"><div class="card">
+  <button class="c-round red c-x" data-close="mCityHow" aria-label="Đóng">✕</button>
+  <h2>Thành phố Biển</h2>
+  <div class="c-steps">
+    <div><img src="img/building-construction.png" alt=""><span><b>Xây thành phố</b>Bấm Xây dựng, chọn thẻ nhà rồi bấm vào ô sáng. Nhà sát đường thu đủ tiền.</span></div>
+    <div><img src="img/money-bag.png" alt=""><span><b>Thu tiền</b>Bấm bong bóng xu trên nhà, hoặc nút Thu tiền để gom hết.</span></div>
+    <div><img src="img/military-helmet.png" alt=""><span><b>Luyện quân</b>Xây Doanh trại rồi bấm vào để tuyển lính. Càng nhiều dân càng nuôi được nhiều quân.</span></div>
+    <div><img src="img/crossed-swords.png" alt=""><span><b>Đánh giặc</b>Chọn quân, bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Chiếm thành thì được xây ở vùng đó.</span></div>
+    <div><img src="img/fire.png" alt=""><span><b>Giữ nhà</b>Nhà bị giặc phá là mất hẳn, chỉ Tòa thị chính sửa lại được. Luôn để quân, Tháp canh và Nhà thủ ở nhà.</span></div>
+    <div><i aria-hidden="true">🕊</i><span><b>Hòa bình</b>Muốn yên ổn xây dựng thì bật Hòa bình trong mục Quân đội.</span></div>
+  </div>
+  <p class="c-tip">Kéo để di chuyển, cuộn để phóng to. Phím A chọn toàn quân, giữ Ctrl rồi kéo để khoanh chọn, Esc để thôi.</p>
+  <button class="btn g c-wide" data-close="mCityHow">Bắt đầu chơi</button>
 </div></div>
 
 <div class="modal" id="mEBld"><div class="card">
@@ -277,6 +310,7 @@
 <script src="js/auto.js"></script>
 <script src="js/empire.js"></script>
 <script src="js/city.js"></script>
+<script src="js/cityui.js"></script>
 <script src="js/screens.js"></script>
 </body>
 </html>

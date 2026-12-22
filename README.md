@@ -14,7 +14,9 @@ Mở `index.html` bằng trình duyệt để chơi. Hình ảnh trong `img/` l�
 - `js/audio.js`: nhạc nền và hiệu ứng âm thanh (Web Audio)
 - `js/auto.js`: nút "Tự động chơi" (bot nhặt hàng, lấy nước, trồng cỏ, chạy xưởng, đánh thú, chở hàng đi bán); game vẫn chạy khi chuyển tab
 - `js/empire.js`: Map 2 "Đế chế": xây nhà lính, nhà cung, chuồng ngựa, trại voi, mỏ vàng, tháp canh, lò rèn, tường thành; tuyển quân đánh chiếm 10 thành giặc. Xu dùng chung với Nông trại của tôi
-- `js/city.js`: Map 4 "Thành phố Biển": bản đồ isometric lớn, xây thành phố + quân sự, đánh chiếm 6 đạo quân giặc
+- `js/city.js`: Map 4 "Thành phố Biển": bản đồ isometric lớn, xây thành phố + quân sự, đánh chiếm 12 đạo quân giặc
+- `js/cityui.js` + `css/city.css`: giao diện Map 4 (thanh tài nguyên, thanh lệnh dưới, cửa hàng dạng thẻ, bảng quân đội, danh sách thành giặc, bảng công trình)
+- `fonts/`: font Baloo 2 (giấy phép OFL)
 - `js/screens.js`: vòng lặp chính (`loop`), chuyển màn hình và khởi động game
 - `img/`: tài nguyên hình ảnh
 
@@ -28,18 +30,18 @@ Mở khóa sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa), gi
 - Map 2 (Đế chế) và Map 3 tạm ẩn để làm lại sau. Map 4 mở bằng 20.000 xu sau khi phá đảo màn 10 (hoặc trang trại cấp tối đa).
 - Bản đồ lớn 72x72 ô (gấp đôi bản cũ, vùng cũ nằm ở góc dưới trái, save cũ tự chuyển), 12 đạo quân giặc chiếm giữ 12 vùng. Đánh chiếm thành giặc thì được xây ở vùng đó.
 - Xây Doanh trại, Trường bắn, Chuồng ngựa, Trại voi rồi bấm vào để tuyển lính (giá đắt, trả lương mỗi phút, quân số tối đa theo số dân). Tháp canh tự bắn giặc, Lò rèn tăng sức đánh.
-- Chọn quân (phím A / nút "Chọn toàn quân", hoặc giữ Ctrl rồi kéo chuột khoanh vùng; thêm Shift để chọn thêm), bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Esc bỏ chọn.
-- Giặc hồi quân, tự sửa thành và định kỳ kéo quân đến đốt phá nhà cửa; nhà bị phá phải sửa.
+- Chọn quân (phím A / nút "Chọn toàn quân", hoặc giữ Ctrl rồi kéo chuột khoanh vùng; thêm Shift để chọn thêm), bấm đất để đi, bấm giặc hoặc thành giặc để đánh. Esc bỏ chọn. Phím B mở Xây dựng, Q Quân đội, M Đánh giặc, phím mũi tên di chuyển bản đồ.
+- Giặc hồi quân, tự sửa thành và định kỳ kéo quân đến đốt phá nhà cửa; nhà bị phá là mất hẳn.
 - Mỗi nhà lính có nút Tự động xuất quân (bật/tắt riêng): tự luyện lính luân phiên, luôn giữ lại 10.000 xu.
 - Nếu nhà không có quân giữ, giặc đứng trong vòng quanh Tòa thị chính 25 giây sẽ cướp 20% xu (tối đa 300.000) và đốt Tòa thị chính.
-- Nút 🕊 Hòa bình (bảng bên phải): bật thì giặc, phiến quân rút về và không đánh nữa, ta cũng không đánh được giặc; tháp canh nghỉ. Mỗi lần đổi chế độ phải chờ 60 giây, tắt hòa bình thì 90 giây sau giặc mới kéo đến.
+- Nút 🕊 Hòa bình (mục Quân đội): bật thì giặc, phiến quân rút về và không đánh nữa, ta cũng không đánh được giặc; tháp canh nghỉ. Mỗi lần đổi chế độ phải chờ 60 giây, tắt hòa bình thì 90 giây sau giặc mới kéo đến.
 - Giá lính: kiếm sĩ 150, giáo binh 180, cung thủ 200, kỵ binh 450, voi chiến 1.200 xu (lương 1%/phút). Nhà quân sự cũng rẻ 10 lần (Doanh trại 3.000, Tháp canh 2.500...).
 - Giặc tự xây thị trấn quanh thành (nhà dân, siêu thị, doanh trại, trường bắn, chuồng ngựa, tháp canh), cứ 12–22 giây một nhà, hồi 1% máu mỗi 40 giây. Nhà lính giặc tăng quân thủ và tốc độ hồi quân, tháp giặc bắn quân ta, nhà dân giặc làm đợt đánh đông hơn. Chọn quân bấm vào nhà giặc để phá (có thưởng xu). Chiếm thành thì nhà dân của giặc thành của bạn.
 - Trại thiết kỵ (150.000 xu, cần 150 dân): luyện Thiết kỵ 4.000 xu/con, rất trâu, đánh mạnh, chạy nhanh.
-- Phủ tướng quân (80.000 xu, cần 100 dân): mỗi cấp nuôi 1 tướng (20.000 xu). Tướng mới tự nhận tối đa 20 quân rảnh; chọn quân rồi bấm vào tướng để nhập đội. Quân theo tướng đánh mạnh hơn 20%, đánh mọi giặc trong vòng tròn vàng quanh tướng, cùng tướng đánh thành hoặc nhà giặc. Nút "Chọn tướng" ở bảng bên phải.
-- Nhà bị phá: trả tiền sửa rồi chờ 20–75 giây (Tòa thị chính 60 giây) mới hoạt động lại.
+- Phủ tướng quân (80.000 xu, cần 100 dân): mỗi cấp nuôi 1 tướng (20.000 xu). Tướng mới tự nhận tối đa 20 quân rảnh; chọn quân rồi bấm vào tướng để nhập đội. Quân theo tướng đánh mạnh hơn 20%, đánh mọi giặc trong vòng tròn vàng quanh tướng, cùng tướng đánh thành hoặc nhà giặc. Nút "Chọn tướng" ở mục Quân đội.
+- Nhà bị giặc phá là mất hẳn, ô đất trống lại để xây mới. Riêng Tòa thị chính thành đống đổ nát, trả 20.000 xu và chờ 60 giây để sửa. Nhà đã đổ nát trong save cũ vẫn sửa được.
 - Nhà thủ (8.000 xu, cần 10 dân): khi giặc bước vào đất ta trong bán kính 15 ô, gọi quân rảnh trong vùng ra đánh; quân ta đứng trong vùng giảm 10% sát thương nhận vào (có khiên nhỏ dưới chân). Rê chuột vào nhà thủ để xem vòng 15 ô (đỏ khi có giặc).
-- Bấm vào thành giặc (hoặc nhà giặc) khi không chọn quân sẽ mở bảng thành: nút "Tổng tiến quân" (mọi quân rảnh kể cả lính mới luyện liên tục kéo vào đánh tới khi hạ thành) và nút "Giữ 20 + tấn công" (mỗi Nhà thủ giữ 20 lính đứng quanh, còn lại tấn công). Quân giữ thành ở trụ và quân theo tướng không bị kéo đi (tướng thì đi cùng cả đạo). Dừng bằng nút ở bảng bên phải.
+- Bấm vào thành giặc (hoặc nhà giặc) khi không chọn quân sẽ mở bảng thành: nút "Tổng tiến quân" (mọi quân rảnh kể cả lính mới luyện liên tục kéo vào đánh tới khi hạ thành) và nút "Giữ 20 + tấn công" (mỗi Nhà thủ giữ 20 lính đứng quanh, còn lại tấn công). Quân giữ thành ở trụ và quân theo tướng không bị kéo đi (tướng thì đi cùng cả đạo). Dừng bằng nút ở mục Quân đội hoặc Đánh giặc.
 - Nút "Gọi quân về các thành": chia đều quân (trừ lính giữ Nhà thủ và quân theo tướng) về nhà và các thành đã chiếm; quân về thành đã chiếm thành quân giữ thành.
 - Giặc thông minh hơn (sức mạnh không đổi): cứ 60–100 giây giặc dò thành đã chiếm nào bạn giữ yếu nhất, rút một phần quân thủ (giữ lại một nửa) của thành giặc gần nhất kéo sang, phá hết nhà trong vùng đó rồi chiếm lại thành. Quân giặc đánh nhà ta luôn phá hết nhà trước, Tòa thị chính sau cùng. Lính giặc ưu tiên đánh loại lính chúng khắc chế (giáo đánh kỵ/voi, kiếm đánh cung...).
 - Trụ giữ thành: bấm lá cờ thành đã chiếm để xây trụ (5.000 xu, nâng cấp 15.000 / 40.000). Đặt số quân cần giữ (tối đa 10/20/30), trụ tự tuyển lính tại chỗ khi thiếu, chữa 1–3% máu/giây cho quân giữ, bắn giặc như tháp canh. Có nút điều quân rảnh tới giữ, hoặc chọn quân rồi bấm lá cờ. Thành bị phiến quân chiếm lại thì mất trụ.

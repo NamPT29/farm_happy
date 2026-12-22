@@ -215,12 +215,30 @@ function hitUnit(u, tgt, dmg) {
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: tgt.x, ty: tgt.y - 20, life: 0.3, dur: 0.3 });
   else if (Math.random() < 0.5) CFX.push({ t: 'img', img: 'collision', x: (u.x + tgt.x) / 2, y: tgt.y - 22, life: 0.2, s: 26 });
 }
+// a building the enemy burns down is gone for good and its tile is free again;
+// only the town hall survives as a ruin you can repair (the city cannot exist without it)
+let cAlarm = null; // last place where the enemy hit one of your buildings
+function loseBuilding(b) {
+  const [x, y] = isoXY(b.i, b.j);
+  b.hp = 0; b.ruin = true; b.q = [];
+  if (b.k === 'toathi') toast('🔥 Giặc đã phá Tòa thị chính! Bấm vào để sửa.');
+  else {
+    CT.b = CT.b.filter(o => o !== b);
+    if (cInfo === b) { closeM('mCB'); cInfo = null; }
+    for (let n = 0; n < 4; n++) CFX.push({ t: 'img', img: n % 2 ? 'fire' : 'collision', x: x + rnd(-26, 26), y: y - rnd(10, 60), life: 0.8 + n * 0.25, s: 52, vy: -24 });
+    CFX.push({ t: 'txt', txt: `Mất ${CB[b.k].name}`, x, y: y - 80, life: 2, c: '#ff9b8f' });
+    toast(`🔥 Giặc đã phá hủy ${CB[b.k].name}!`);
+    saveCity();
+  }
+  sfx('thud'); cSideKey = '';
+}
 function hitBuilding(u, b, dmg) {
   if (b.ruin) return;
   b.hp = (b.hp ?? bHpMax(b)) - dmg;
   const [x, y] = isoXY(b.i, b.j);
   if (EU[u.k].ranged) CFX.push({ t: 'arrow', x: u.x, y: u.y - 26, tx: x, ty: y - 40, life: 0.3, dur: 0.3 });
-  if (b.hp <= 0) { b.hp = 0; b.ruin = true; b.q = []; toast(`🔥 Giặc đã phá ${CB[b.k].name}! Bấm vào để sửa.`); cSideKey = ''; }
+  cAlarm = { x, y, t: cT, name: CB[b.k].name };
+  if (b.hp <= 0) loseBuilding(b);
 }
 function hitFort(u, ci, dmg) {
   const st = CT.camps[ci]; if (st.dead) return;
@@ -849,7 +867,8 @@ function miniBase() {
   }
   MINI = c; return c;
 }
-const miniPos = (cw, ch) => [10, ch - MH - 12];
+const miniK = cw => cw < 760 ? 0.5 : 0.9;
+const miniPos = (cw, ch) => [16, ch - MH * miniK(cw) - (cw < 760 ? 108 : 18)];
 const toMini = (x, y) => [x / CW * MW, (y - COY + TH / 2) / (CN * TH) * MH];
 function drawRoad(c, b) {
   const [x, y] = isoXY(b.i, b.j);
@@ -913,6 +932,16 @@ function cDraw(dt) {
     const [i, j] = cHover, [x, y] = isoXY(i, j), ok = fits(cSel, i, j);
     diamond(c, x, y); c.fillStyle = ok ? '#5fe36a66' : '#ff5b4f55'; c.fill(); c.strokeStyle = ok ? '#2f9e3a' : '#c8372d'; c.lineWidth = 2; c.stroke();
   } else if (cHover && cMode === 'del') { const [x, y] = isoXY(...cHover); diamond(c, x, y); c.strokeStyle = '#c8372d'; c.lineWidth = 3; c.stroke(); }
+  if (cMode === 'build' && cSel && !UN.some(u => u.sel)) {
+    const on = CB[cSel].on, used = new Set(CT.b.map(b => b.i * CN + b.j));
+    c.beginPath();
+    for (let i = 0; i < CN; i++) for (let j = 0; j < CN; j++) {
+      if ((on !== 'any' && TER[i][j] !== on) || !owned(i, j) || used.has(i * CN + j)) continue;
+      const [x, y] = isoXY(i, j); if (!inView(x, y, 50)) continue;
+      const w = TW * 0.42, h = TH * 0.42; c.moveTo(x, y - h); c.lineTo(x + w, y); c.lineTo(x, y + h); c.lineTo(x - w, y); c.closePath();
+    }
+    c.fillStyle = '#ffffff30'; c.fill(); c.strokeStyle = '#ffffff70'; c.lineWidth = 1.5; c.stroke();
+  }
   // everything standing on the ground, back to front
   const list = [];
   for (const b of CT.b) if (b.k !== 'duong') { const [x, y] = isoXY(b.i, b.j); if (inView(x, y)) list.push([y, 0, b]); }
@@ -998,17 +1027,15 @@ function cDraw(dt) {
   }
   // minimap
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const [mx, my] = miniPos(cw, ch);
-  c.fillStyle = '#3b2412dd'; rr(mx - 6, my - 6, MW + 12, MH + 12, 10, c); c.fill();
+  const [mx0, my0] = miniPos(cw, ch), mk = miniK(cw), mx = 0, my = 0;
+  c.save(); c.translate(mx0, my0); c.scale(mk, mk);
+  c.fillStyle = '#12324acc'; rr(-9, -9, MW + 18, MH + 18, 16, c); c.fill(); c.strokeStyle = '#ffffffb0'; c.lineWidth = 2.5; c.stroke();
   c.drawImage(miniBase(), mx, my, MW, MH);
   for (const u of UN) { const [a, b] = toMini(u.x, u.y); c.fillStyle = u.team > 0 ? '#4fb2ff' : '#ff5b4f'; c.fillRect(mx + a - 1, my + b - 1, 2.5, 2.5); }
   CAMPS.forEach((C, ci) => { const [a, b] = toMini(...fortXY(ci)); c.fillStyle = CT.camps[ci].dead ? '#d7f0c4' : '#c8372d'; c.beginPath(); c.arc(mx + a, my + b, 4, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); });
   const [va, vb] = toMini(ccx, ccy), [vc, vd] = toMini(ccx + vw, ccy + vh);
   c.strokeStyle = '#fff6df'; c.lineWidth = 1.5; c.strokeRect(mx + va, my + vb, vc - va, vd - vb);
-  const sel = UN.filter(u => u.sel).length;
-  if (sel) cText(c, `Đã chọn ${sel} quân · bấm đất để đi, bấm giặc hoặc thành giặc để đánh · Ctrl+kéo khoanh chọn · Esc bỏ chọn`, cw / 2, 22, 15, '#ffd54a');
-  else if (cMode === 'build' && cSel) cText(c, `Đang xây ${CB[cSel].name} · bấm lại nút, Esc hoặc chuột phải để thôi`, cw / 2, 22, 15, '#ffd54a');
-  else if (cMode === 'del') cText(c, 'Đang phá dỡ · bấm lại nút, Esc hoặc chuột phải để thôi', cw / 2, 22, 15, '#ffb3ab');
+  c.restore();
 }
 // little cars on the roads
 function stepCars(dt) {
@@ -1036,7 +1063,7 @@ function cityUpdate(dt) {
 // ---- input: drag to pan, tap to build / collect / select troops / give orders
 let cdrag = null;
 const cWorld = e => { const r = ccv.getBoundingClientRect(); return [(e.clientX - r.left) / CSC + ccx, (e.clientY - r.top) / CSC + ccy, e.clientX - r.left, e.clientY - r.top]; };
-function inMini(sx, sy) { const [mx, my] = miniPos(ccv.width / dpr, ccv.height / dpr); return sx > mx && sx < mx + MW && sy > my && sy < my + MH ? [(sx - mx) / MW * CW, (sy - my) / MH * CN * TH + COY - TH / 2] : null; }
+function inMini(sx, sy) { const [mx, my] = miniPos(ccv.width / dpr, ccv.height / dpr); const k = miniK(ccv.width / dpr), a = (sx - mx) / k, b = (sy - my) / k; return a > 0 && a < MW && b > 0 && b < MH ? [a / MW * CW, b / MH * CN * TH + COY - TH / 2] : null; }
 ccv.addEventListener('pointerdown', e => {
   if (e.button === 2) return;
   ccv.setPointerCapture(e.pointerId);
@@ -1065,7 +1092,7 @@ addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); }
 });
 // Esc or right click: drop the building in hand, leave delete/rally mode, deselect troops
-function cCancel() { for (const u of UN) u.sel = false; cSel = null; cMode = 'build'; cSideKey = ''; cHud(); }
+function cCancel() { for (const u of UN) u.sel = false; cSel = null; cMode = 'build'; cDrawer = null; cSideKey = ''; cHud(); }
 ccv.addEventListener('contextmenu', e => { e.preventDefault(); cCancel(); });
 function boxSelect(d) {
   const xa = Math.min(d.x0, d.x1), xb = Math.max(d.x0, d.x1), ya = Math.min(d.y0, d.y1), yb = Math.max(d.y0, d.y1);
@@ -1111,7 +1138,7 @@ function cityClick(wx, wy) {
   if (sel.length && taken >= 0 && !(hitU && hitU.team < 0)) { sendGuards(taken, sel); toast(`${sel.length} quân tới giữ ${CAMPS[taken].name}`); return; }
   if (sel.length) {
     for (const u of sel) { u.guard = undefined; u.lead = undefined; u.hg = false; }
-    if (peace() && (fort >= 0 || (hitU && hitU.team < 0) || eAt(...tileOf(wx, wy)))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong bảng bên phải để đánh.'); return; }
+    if (peace() && (fort >= 0 || (hitU && hitU.team < 0) || eAt(...tileOf(wx, wy)))) { toast('🕊 Đang hòa bình, không thể đánh giặc. Tắt Hòa bình trong mục Quân đội để đánh.'); return; }
     const ebT = !hitU && eAt(...tileOf(wx, wy));
     if (ebT && !peace()) { for (const u of sel) u.ord = { eb: ebT }; toast(`Phá ${CB[ebT.k].name} của giặc!`); return; }
     if (hitU && hitU.team < 0) { for (const u of sel) u.ord = { unit: hitU }; toast(`Tấn công ${EU[hitU.k].name} giặc!`); return; }
@@ -1134,6 +1161,7 @@ function cityClick(wx, wy) {
     const back = Math.round(CB[b.k].cost * 0.5); collectB(b, true);
     CT.b.splice(CT.b.indexOf(b), 1); addGold(back); saveCity(); saveGold(); toast(`Đã phá dỡ ${CB[b.k].name}, hoàn ${nf(back)} xu`); cSideKey = ''; return;
   }
+  if (cSel && b && b.k !== 'toathi') { toast('Ô này đã có công trình, hãy chọn ô sáng khác'); return; }
   if (b) { if (b.ruin) { openCB(b); return; } if (collectB(b)) { saveGold(); return; } if (b.k !== 'duong') openCB(b); return; }
   if (!owned(i, j)) { toast(`Vùng đất này do ${CAMPS[ZONE[i][j]].name} chiếm giữ. Đánh chiếm thành đó mới xây được ở đây.`); return; }
   if (!cSel) return;
@@ -1146,28 +1174,6 @@ function cityClick(wx, wy) {
 }
 let cInfo = null;
 const upCost = b => Math.round((CB[b.k].cost || 50000) * CLV.cost[b.lv - 1]);
-function openCB(b) {
-  cInfo = b; const d = CB[b.k], uc = b.lv < 3 ? upCost(b) : null, hpm = bHpMax(b);
-  $('cbTitle').textContent = `${d.name} · cấp ${b.lv}`;
-  let html = '';
-  if (b.ruin && b.fix) html += `<div class="row"><img class="ic" src="img/building-construction.png" alt=""><span class="nm">Đang sửa, còn ${Math.ceil(b.fix)} giây<br><small>Sửa xong mới hoạt động lại</small></span></div>`;
-  else if (b.ruin) {
-    const rc = Math.round(d.cost * 0.3 + (b.k === 'toathi' ? 20000 : 0));
-    html += `<div class="row"><img class="ic" src="img/fire.png" alt=""><span class="nm">Đã bị giặc phá, không hoạt động<br><small>Sửa mất ${repairSec(b)} giây</small></span><button class="btn g" id="cbFix" ${gold() < rc ? 'disabled' : ''}>Sửa · ${nf(rc)}</button></div>`;
-  } else {
-    const info = [d.inc ? `Thu ${nf(bInc(b) * 60)} xu/phút` : '', d.pop ? `${d.pop * b.lv} dân` : '', d.joy ? `+${d.joy * b.lv} hạnh phúc` : '', hpm ? `Máu ${nf(b.hp ?? hpm)}/${nf(hpm)}` : '', d.tower ? `Bắn ${d.tower[b.lv - 1]} sát thương` : '', b.k === 'ren' ? `Quân ta +${b.lv * 20}% sức đánh` : '', b.k === 'nhathu' ? `Giặc vào đất ta trong ${DEF_R} ô thì gọi quân trong vùng ra đánh · quân đứng trong vùng giảm ${DEF_ARMOR * 100}% sát thương nhận vào` : '', d.trains ? `Lính trâu hơn ${(b.lv - 1) * 20}%, luyện nhanh hơn ${(b.lv - 1) * 15}%` : ''].filter(Boolean).join(' · ');
-    html += `<div class="row"><img class="ic" src="img/${d.img}.png" alt=""><span class="nm">${info}<br><small>${d.on === 'land' && d.inc && b.k !== 'toathi' && !nearRoad(b) ? '🚧 Chưa sát đường nên chỉ thu 50%. ' : ''}${uc != null ? `Lên cấp ${b.lv + 1}` : 'Đã cấp tối đa'}</small></span>`
-      + (uc != null ? `<button class="btn g" id="cbUp" ${gold() < uc ? 'disabled' : ''}>Nâng cấp · ${nf(uc)}</button>` : '') + '</div>';
-    if (d.trains) {
-      html += `<div class="row"><span class="nm">🤖 Tự động xuất quân: <b>${b.auto ? 'BẬT' : 'TẮT'}</b><br><small>Bật thì nhà này tự luyện lính liên tục (luân phiên các loại), luôn giữ lại ${nf(AUTO_RESERVE)} xu và không vượt quân số tối đa.</small></span><button class="btn ${b.auto ? 's' : 'g'}" id="cbAuto">${b.auto ? 'Tắt tự động' : 'Bật tự động'}</button></div>`;
-      html += `<h3>Tuyển lính (quân số ${myUnits().length + queued()}/${armyCap()})</h3>` + d.trains.map(k => `<div class="row"><img class="ic" src="img/${EU[k].img}.png" alt=""><span class="nm">${EU[k].name}<br><small>${EU[k].desc} · luyện ${Math.round(CU[k].train * (1 - 0.15 * (b.lv - 1)))} giây · lương ${nf(CU[k].cost * UPKEEP)} xu/phút</small></span><button class="btn g" data-rec="${k}" ${gold() < CU[k].cost ? 'disabled' : ''}>${nf(CU[k].cost)} xu</button></div>`).join('');
-      if (b.k === 'tuong') html += `<h3>Tướng (${generals().length}/${genCap()})</h3>` + (generals().map((g, q) => `<div class="row"><img class="ic" src="img/prince.png" alt=""><span class="nm">Tướng ${q + 1} · ${followersOf(g).length}/${LEAD} quân · máu ${nf(g.hp)}/${nf(g.max)}<br><small>Quân theo tướng đánh mạnh hơn 20%. Hoặc chọn quân rồi bấm vào tướng để nhập đội.</small></span><button class="btn g" data-fill="${g.id}" ${followersOf(g).length >= LEAD ? 'disabled' : ''}>Bổ sung quân</button></div>`).join('') || '<p style="margin:4px 0">Chưa có tướng. Tuyển tướng ở trên.</p>');
-      if (b.q && b.q.length) html += `<p style="margin:4px 0 0">Đang luyện: ${b.q.map(x => EU[x.k].name).join(', ')}</p>`;
-    }
-  }
-  $('cbRows').innerHTML = html;
-  openM('mCB');
-}
 $('cbRows').addEventListener('click', e => {
   if (!cInfo) return;
   if (cInfo.tru != null) { truClick(e, cInfo.tru); return; }
@@ -1183,44 +1189,6 @@ $('cbRows').addEventListener('click', e => {
 });
 // ---- side panel and HUD
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-function cHud() {
-  const mine = myUnits().length, foes = UN.length - mine;
-  $('cMoney').innerHTML = `${ic('coin')} ${nf(gold())}`;
-  $('cPop').innerHTML = `${ic('bust-in-silhouette')} ${nf(cPop())} dân`;
-  $('cJoy').innerHTML = `😊 ${cJoy()} (+${Math.round((joyMul() - 1) * 100)}%)`;
-  $('cInc').innerHTML = `${ic('money-bag')} ${nf(cInc() * 60)}/phút`;
-  $('cGar').innerHTML = `<span class="pill">🛡 ${mine}/${armyCap()} quân · <span style="color:#c8372d">⚔ ${foes} giặc</span>${peace() ? ' · 🕊 đang hòa bình' : ''}${!peace() && CT.camps.some(c => !c.dead) ? ' · giặc đánh nhà sau ' + mmss(Math.max(0, CT.raidT)) : ''}${!peace() && CT.camps.some(c => c.dead) ? ' · phiến quân sau ' + mmss(Math.max(0, CT.rebT ?? 200)) : ''}</span><span class="pill">${ic('castle')} ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành</span>`;
-  const pend = Math.floor(CT.b.reduce((s, b) => s + (b.c || 0), 0)), pop = cPop();
-  const key = [peace(), CT.assault ? CT.assault.ci : -1, generals().length, cSel, cMode, Math.floor(gold() / 500), pop, pend > 0, mine, CT.camps.filter(c => c.dead).length].join();
-  if (key === cSideKey) { const cb = $('cCollect'); if (cb) cb.querySelector('.p').textContent = nf(pend); return; }
-  cSideKey = key;
-  let html = `<button class="btn g" id="cCollect">${ic('coin')} Thu tiền <span class="p">${nf(pend)}</span></button>
-    <h3>Quân đội</h3><button class="btn" data-cm="all">${ic('crossed-swords')} Chọn toàn quân <span class="p">${mine}</span></button>
-    ${CT.assault ? `<button class="btn" data-cm="asStop">⚔️ Dừng tiến quân: ${CAMPS[CT.assault.ci].name}</button>` : ''}${generals().length ? `<button class="btn" data-cm="gen">${ic('prince')} Chọn tướng <span class="p">${generals().length}</span></button>` : ''}<button class="btn ${peace() ? 'g' : 's'}" data-cm="peace">🕊 Hòa bình: ${peace() ? 'BẬT' : 'TẮT'}</button><button class="btn s" data-cm="home">🏠 Gọi quân về các thành</button><button class="btn ${cMode === 'rally' ? '' : 's'}" data-cm="rally">🚩 Đặt điểm tập kết</button>`;
-  for (const [cat, title] of CCAT) {
-    html += `<h3>${title}</h3>` + Object.keys(CB).filter(k => CB[k].cat === cat).map(k => {
-      const d = CB[k], lock = d.req && pop < d.req, on = cMode === 'build' && cSel === k;
-      return `<button class="btn ${on ? 'g' : 's'}" data-cb="${k}" aria-pressed="${on}" ${lock ? 'data-locked' : ''}>${d.img ? ic(d.img) : '🛣️'} ${d.name} <span class="p">${lock ? '🔒' + d.req + ' dân' : nf(d.cost)}</span></button>`;
-    }).join('');
-  }
-  html += `<h3>Công cụ</h3><button class="btn ${cMode === 'del' ? '' : 's'}" data-cm="del">🧨 Phá dỡ (hoàn 50%)</button>`;
-  $('cSide').innerHTML = html;
-}
-$('cSide').addEventListener('click', e => {
-  if (e.target.closest('#cCollect')) { collectAll(); cSideKey = ''; return; }
-  const b = e.target.closest('[data-cb]');
-  if (b) { if (b.hasAttribute('data-locked')) { toast(`${CB[b.dataset.cb].name} mở khi thành phố có ${CB[b.dataset.cb].req} dân`); return; } for (const u of UN) u.sel = false; const k = b.dataset.cb; cSel = cSel === k && cMode === 'build' ? null : k; cMode = 'build'; cSideKey = ''; cHud(); return; }
-  const m = e.target.closest('[data-cm]'); if (!m) return;
-  const w = m.dataset.cm;
-  if (w === 'peace') setPeace(!peace());
-  else if (w === 'asStop') stopAssault('Đã dừng tổng tiến quân');
-  else if (w === 'gen') { const gs = generals(), on = !gs.every(u => u.sel); for (const u of UN) u.sel = false; for (const g of gs) g.sel = on; if (on) toast('Đã chọn tướng: bấm đất để cả đạo quân đi theo, bấm giặc hoặc thành giặc để cả đạo cùng đánh'); }
-  else if (w === 'all') selectAll();
-  else if (w === 'home') callHome();
-  else if (w === 'rally') { cMode = cMode === 'rally' ? 'build' : 'rally'; if (cMode === 'rally') toast('Bấm vào bản đồ để đặt điểm tập kết'); }
-  else cMode = cMode === 'del' ? 'build' : 'del';
-  cSideKey = ''; cHud();
-});
 $('cIn').onclick = () => cZoomBy(1.2);
 $('cOut').onclick = () => cZoomBy(0.83);
 $('cMenuBtn').onclick = () => showMenu();
@@ -1231,24 +1199,23 @@ function enterCity() {
   if (!warReady) { initArmies(); warReady = true; }
   $('menu').hidden = true; $('game').hidden = true; $('empire').hidden = true; $('city').hidden = false; document.body.classList.add('playing');
   if (AU.musicOn) setMusic(true);
-  cSideKey = '';
+  cSideKey = ''; cDrawer = null; cAlarm = null;
   requestAnimationFrame(() => { cfit(); const [x, y] = isoXY(HOME[0] + 2, HOME[1] - 3); cLook(x, y); cHud(); });
   if (!CT.seen) {
     CT.seen = true; saveCity();
-    eMsg('Map 4: Thành phố Biển', 'Bạn có một thị trấn nhỏ ở góc biển. Cả vùng đất rộng lớn còn lại do 12 đạo quân giặc chiếm giữ (sau viền đỏ). Xây nhà, dịch vụ để thu xu (bấm bong bóng xu), xây Doanh trại, Trường bắn... rồi bấm vào để tuyển lính. Lính rất đắt và phải trả lương mỗi phút, quân số tối đa tăng theo số dân. Chọn quân (phím A hoặc nút "Chọn toàn quân"), bấm đất để đi, bấm vào giặc hoặc thành giặc để đánh. Chiếm thành nào thì được xây ở vùng đó. Giặc cũng tự xây nhà, nhà lính, tháp canh quanh thành (cờ đỏ): nhà lính giúp chúng hồi quân nhanh, tháp bắn quân ta, nhà dân làm các đợt đánh đông hơn. Bấm quân vào nhà giặc để phá lấy xu; chiếm thành thì nhà dân của giặc thành của bạn. Giặc sẽ hồi quân và kéo đến đốt phá thành phố, nếu nhà không có quân giữ chúng chiếm Tòa thị chính và cướp 20% xu; phiến quân còn đến chiếm lại các thành bạn đã chiếm. Hãy chia quân: một đạo đi đánh, một đạo giữ nhà và giữ thành (vòng tròn quanh lá cờ). Bấm lá cờ thành đã chiếm để xây Trụ giữ thành: trụ tự tuyển và điều quân giữ thành. Phủ tướng quân luyện tướng: mỗi tướng dẫn 20 quân, chọn tướng rồi bấm đâu thì cả đạo đánh quanh đó. Bấm vào nhà lính để bật Tự động xuất quân. Muốn yên ổn xây thành phố thì bật 🕊 Hòa bình: giặc thôi đánh ta và ta cũng không đánh được giặc. Kéo để di chuyển, cuộn chuột để phóng to, bấm minimap để nhảy nhanh.',
-      [['Bắt đầu', 'g', () => {}]]);
+    openM('mCityHow');
   }
 }
 function cityMenuSub() {
   const can = empCanOpen();
   $('m4Sub').textContent = CT.open ? `Đã chiếm ${CT.camps.filter(c => c.dead).length}/${CAMPS.length} thành giặc · ${nf(cPop())} dân · ${nf(cInc() * 60)} xu/phút`
-    : can ? `Mở bằng ${nf(CITY_OPEN_COST)} xu · xây thành phố, luyện quân, đánh chiếm 6 đạo quân giặc` : '🔒 Phá đảo màn 10 (hoặc trang trại cấp tối đa) để mở';
+    : can ? `Mở bằng ${nf(CITY_OPEN_COST)} xu · xây thành phố, luyện quân, đánh chiếm ${CAMPS.length} đạo quân giặc` : '🔒 Phá đảo màn 10 (hoặc trang trại cấp tối đa) để mở';
   $('m4Btn').classList.toggle('locked', !CT.open && !can);
 }
 $('m4Btn').onclick = () => {
   if (CT.open) { enterCity(); return; }
   if (!empCanOpen()) { eMsg('Map 4 chưa mở', 'Hãy phá đảo màn 10 trong Chơi theo màn, hoặc đưa Nông trại của tôi lên cấp tối đa, để mở Map 4.', [['Đã hiểu', 'g', () => {}]]); return; }
-  eMsg('Mở Map 4: Thành phố Biển', `Dùng ${nf(CITY_OPEN_COST)} xu (bạn đang có ${nf(gold())} xu) để mở vùng đất ven biển. Ở đó bạn xây thành phố, luyện quân và đánh chiếm 6 đạo quân giặc. Độ khó cao: lính đắt, giặc hồi quân và kéo đến đốt phá thành phố.`,
+  eMsg('Mở Map 4: Thành phố Biển', `Dùng ${nf(CITY_OPEN_COST)} xu (bạn đang có ${nf(gold())} xu) để mở vùng đất ven biển. Ở đó bạn xây thành phố, luyện quân và đánh chiếm ${CAMPS.length} đạo quân giặc. Độ khó cao: lính đắt, giặc hồi quân và kéo đến đốt phá thành phố.`,
     [['Để sau', 's', () => {}], ['Mở khóa', 'g', () => {
       if (gold() < CITY_OPEN_COST) { toast(`Cần ${nf(CITY_OPEN_COST)} xu`); return; }
       addGold(-CITY_OPEN_COST); saveGold(); CT.open = true; CT.ts = Date.now(); saveCity(); sfx('up'); enterCity();

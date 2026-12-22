@@ -14,7 +14,7 @@ function setAuto(on) {
 }
 function paintAuto() {
   for (const b of document.querySelectorAll('.autoBtn')) {
-    b.textContent = `🤖 Tự động: ${AUTO.on ? 'bật' : 'tắt'}`;
+    if (!b.dataset.short) b.textContent = `🤖 Tự động: ${AUTO.on ? 'bật' : 'tắt'}`;
     b.setAttribute('aria-pressed', AUTO.on);
     b.classList.toggle('g', AUTO.on); b.classList.toggle('s', !AUTO.on);
   }
