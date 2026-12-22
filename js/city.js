@@ -378,6 +378,7 @@ function stepUnit(u, dt) {
     if (stepTo(u, tx, ty, dt) < 6) { u.post = [tx, ty]; u.ord = null; }
     return;
   }
+  if (u.team > 0 && !u.ord && autoFort(u, dt)) return;
   const sight = u.team > 0 ? SIGHT : u.raid || u.rebel != null ? 320 : 260;
   // idle units look around a few times a second instead of every frame (the map holds hundreds of soldiers)
   if ((u.scan = (u.scan || 0) - dt) <= 0 || !u.foe || u.foe.hp <= 0) { u.scan = rnd(0.25, 0.45); u.foe = nearestFoe(u, sight); }
@@ -1060,6 +1061,7 @@ function cDraw(dt) {
     if (f.t === 'txt') cText(c, f.txt, f.x, f.y, 17, f.c); else spr(f.img, f.x, f.y, f.s, false, c);
     c.globalAlpha = 1;
   }
+  if (!peace() && UN.some(u => u.sel && u.team > 0)) drawNearRings(c);
   drawWarFx(c);
   if (cdrag && cdrag.box) {
     const { x0, y0, x1, y1 } = cdrag;
@@ -1191,7 +1193,7 @@ function cityClick(wx, wy) {
     if (fort >= 0) { for (const u of sel) u.ord = { fort }; toast(`Toàn quân đánh ${CAMPS[fort].name}!`); return; }
     if (!walkable(wx, wy)) { toast('Quân bộ không đi trên biển được'); return; }
     const n = sel.length, cols = Math.ceil(Math.sqrt(n));
-    sel.forEach((u, q) => { u.ord = { move: [wx + (q % cols - cols / 2) * 34, wy + (Math.floor(q / cols) - cols / 2) * 22] }; });
+    sel.forEach((u, q) => { u.sent = true; u.ord = { move: [wx + (q % cols - cols / 2) * 34, wy + (Math.floor(q / cols) - cols / 2) * 22] }; });
     CFX.push({ t: 'img', img: 'triangular-flag', x: wx, y: wy - 16, life: 0.8, s: 30 });
     return;
   }

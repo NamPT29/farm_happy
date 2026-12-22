@@ -37,6 +37,30 @@ function fortShots(dt) {
   });
 }
 
+// ---- soldiers left standing within twelve tiles of an enemy fortress attack it by themselves.
+// Not the ones who have a post to keep: fortress guards, Nhà thủ guards and everybody on home land.
+// On land already taken only soldiers you sent there join in, so an army does not roll on from fortress to fortress.
+const NEAR_FORT = 12, nearSaid = [];
+function autoFort(u, dt) {
+  if (u.guard != null || u.hg || u.lead || peace()) { u.nearT = 0; return false; }
+  // look twice a second, and wait two seconds so a marching group can gather first
+  if ((u.nearT = (u.nearT || 0) + dt) < 2) return false;
+  u.nearT = 1.5;
+  const [i, j] = tileOf(u.x, u.y); if (!ZONE[i] || ZONE[i][j] === -1 || (owned(i, j) && !u.sent)) return false;
+  let ci = -1, bd = NEAR_FORT;
+  CAMPS.forEach((C, q) => { const d = Math.hypot(i - C.c[0], j - C.c[1]); if (fortAlive(q) && d <= bd) { bd = d; ci = q; } });
+  if (ci < 0) return false;
+  u.ord = { fort: ci }; u.sent = false; u.nearT = 0;
+  if (cT - (nearSaid[ci] ?? -99) > 20 || nearSaid[ci] > cT) toast(`⚔️ Quân ta ở gần ${CAMPS[ci].name}, tự tiến đánh!`);
+  nearSaid[ci] = cT; return true;
+}
+// with soldiers selected, show how far that reaches
+function drawNearRings(c) {
+  c.strokeStyle = '#ffb3a8b0'; c.lineWidth = 3; c.setLineDash([14, 10]);
+  CAMPS.forEach((C, ci) => { if (!fortAlive(ci)) return; const [x, y] = fortXY(ci), r = NEAR_FORT * Math.SQRT2; c.beginPath(); c.ellipse(x, y, r * TW / 2, r * TH / 2, 0, 0, 7); c.stroke(); });
+  c.setLineDash([]);
+}
+
 // ---- walls and gates. Your soldiers use gates (and only climb a wall when there is no other way);
 // the enemy walks around a gap if one is near, otherwise breaks the gate or the wall in his way.
 const isWall = b => b.k === 'tuongda' || b.k === 'cong';
